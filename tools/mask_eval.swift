@@ -6,7 +6,7 @@
 //  Uses MFR2 (real masks, github.com/aqeelanwar/MaskTheFace) and LFW, neither of which is included here. Run from a
 //  folder that holds a compiled ArcFace.mlmodelc:
 //
-//      swiftc -O -parse-as-library -o mask_eval Amys_FaceID/{Localization,FaceEmbedder,ArcFaceEmbedder,FaceAligner,FaceDetector,CoveredFace}.swift \
+//      swiftc -O -parse-as-library -o mask_eval Amys_FaceID/{Localization,FaceEmbedder,ArcFaceEmbedder,FaceAligner,FaceDetector,CoveredFace,RenderedCrop}.swift \
 //        Amys_FaceID/Liveness/LandmarkGeometry.swift tools/mask_eval.swift
 //      ./mask_eval path/to/mfr2 path/to/lfw_funneled
 //
@@ -91,8 +91,15 @@ enum MaskEval {
         return Face(
             person: photo.person, masked: photo.masked, isMFR2: photo.isMFR2,
             plain: aligned.flatMap { try? embedder.embedding(for: $0) },
-            covered: (try? CoveredFace.embedding(of: face, in: image, using: embedder)) ?? nil
+            covered: CoveredFace.reading(of: face, in: image, closeUp: { closeUp(face, in: image) }, using: embedder)?.embedding
         )
+    }
+
+    static func closeUp(_ face: DetectedFace, in image: CGImage) -> RenderedCrop? {
+        let box = face.boundingBox
+        let rect = box.insetBy(dx: -box.width / 2, dy: -box.height / 2).integral
+            .intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return image.cropping(to: rect).map { RenderedCrop(image: $0, workingRect: rect) }
     }
 
     static func pad(_ image: CGImage) -> CGImage? {

@@ -9,6 +9,7 @@
 //
 
 import CoreGraphics
+import Foundation
 
 nonisolated enum CoveredFace {
     /// What a covered face must reach at the default match threshold. A stricter match threshold raises it by the same
@@ -28,11 +29,43 @@ nonisolated enum CoveredFace {
         (maskedScan ? baseScanThreshold : baseThreshold) + max(0, matchThreshold - defaultMatchThreshold)
     }
 
-    /// Embedding of a masked face lined up by its eyes, or `nil` if no mask is worn or the eyes weren't placed reliably.
-    static func embedding(of face: DetectedFace, in frame: CGImage, using embedder: FaceEmbedder) throws -> [Float]? {
-        guard embedder.requiresAlignment, let image = FaceAligner.alignByEyes(face, from: frame) else { return nil }
-        let embedding = try embedder.embedding(for: image)
-        return try isCovered(image, embedding: embedding, using: embedder) ? embedding : nil
+    /// A masked face lined up by its eyes.
+    struct Reading {
+        let embedding: [Float]
+        let aligned: CGImage
+        /// In the working frame's pixels.
+        let eyes: [CGPoint]
+    }
+
+    /// `nil` if no mask is worn or the eyes weren't placed reliably. A mask throws off where Vision looks for the eyes, more
+    /// so further away, so when the first try fails it looks again up close, with the box nudged and grown around the face.
+    /// At a normal sitting distance that took usable faces from 107 to 151 of 171.
+    static func reading(
+        of face: DetectedFace, in frame: CGImage, closeUp: () -> RenderedCrop?, using embedder: FaceEmbedder
+    ) -> Reading? {
+        guard embedder.requiresAlignment else { return nil }
+        let whole = RenderedCrop(image: frame, workingRect: CGRect(x: 0, y: 0, width: frame.width, height: frame.height))
+        if let reading = reading(of: face, in: whole, using: embedder) { return reading }
+        guard let crop = closeUp(),
+              let found = (try? FaceDetector.detectFaces(in: crop.image))?.max(by: { $0.boundingBox.width < $1.boundingBox.width }) else { return nil }
+        if let reading = reading(of: found, in: crop, using: embedder) { return reading }
+        let box = found.normalizedBoundingBox
+        let boxes = [1, 1.15, 1.3].flatMap { scale in
+            [-0.1, 0, 0.1].map { shift in
+                box.insetBy(dx: box.width * (1 - scale) / 2, dy: box.height * (1 - scale) / 2).offsetBy(dx: 0, dy: box.height * shift)
+            }
+        }
+        for candidate in FaceDetector.landmarks(in: crop.image, boxes: boxes) {
+            if let reading = reading(of: candidate, in: crop, using: embedder) { return reading }
+        }
+        return nil
+    }
+
+    private static func reading(of face: DetectedFace, in crop: RenderedCrop, using embedder: FaceEmbedder) -> Reading? {
+        guard let (image, eyes) = FaceAligner.alignByEyes(face, from: crop.image),
+              let embedding = try? embedder.embedding(for: image),
+              (try? isCovered(image, embedding: embedding, using: embedder)) == true else { return nil }
+        return Reading(embedding: embedding, aligned: image, eyes: eyes.map(crop.workingPoint(fromCrop:)))
     }
 
     static func isCovered(_ aligned: CGImage, embedding: [Float], using embedder: FaceEmbedder, atLeast similarity: Float = coveredSimilarity) throws -> Bool {
@@ -59,5 +92,24 @@ nonisolated enum CoveredFace {
         context.addQuadCurve(to: CGPoint(x: 14, y: 64), control: CGPoint(x: 16, y: 112))
         context.fillPath()
         return context.makeImage()
+    }
+}
+
+/// Works out a face's masked reading the first time it's asked for, and only once per frame.
+nonisolated final class MaskedFace: @unchecked Sendable {
+    private let lock = NSLock()
+    private var compute: (() -> CoveredFace.Reading?)?
+    private var result: CoveredFace.Reading?
+
+    init(_ compute: @escaping () -> CoveredFace.Reading?) { self.compute = compute }
+
+    var reading: CoveredFace.Reading? {
+        lock.withLock {
+            if let compute {
+                result = compute()
+                self.compute = nil
+            }
+            return result
+        }
     }
 }

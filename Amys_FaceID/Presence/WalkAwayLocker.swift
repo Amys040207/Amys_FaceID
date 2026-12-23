@@ -90,9 +90,9 @@ final class WalkAwayLocker {
             let identities = FaceEnrollmentStore.shared.activeIdentities
             for face in faces {
                 if identities.isEmpty || abs(face.yaw ?? 0) > comparableYaw { return true }
-                guard let result = await Task.detached(priority: .utility, operation: { try? pipeline.recognize(face, in: frame.image) }).value
+                guard let result = await Task.detached(priority: .utility, operation: { try? pipeline.recognize(face, in: frame.image, camera: frame) }).value
                 else { continue }
-                let match = await pipeline.match(result, in: frame.image, against: identities, threshold: faceUnlock.matchThreshold)
+                let match = await pipeline.match(result, against: identities, threshold: faceUnlock.matchThreshold)
                 if match.identity != nil { return true }
             }
             // A few looks a second are plenty.

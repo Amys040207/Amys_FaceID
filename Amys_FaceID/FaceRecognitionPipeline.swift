@@ -16,6 +16,7 @@ nonisolated struct FaceRecognitionResult {
     let alignmentTier: AlignmentTier
     let quality: Float?
     let face: DetectedFace
+    let masked: MaskedFace
 }
 
 nonisolated enum FaceRecognitionPipelineError: LocalizedError {
@@ -54,24 +55,25 @@ final class FaceRecognitionPipeline {
 
     /// `nonisolated` so callers can run detect/align/embed from a background task instead of blocking the main actor.
     /// - Parameter previousBoundingBox: previous frame's selected box, if any — lets a continuous scanner keep selection "stuck" to the same person instead of re-picking every frame.
-    nonisolated func recognize(in frame: CGImage, preferNear previousBoundingBox: CGRect? = nil) throws -> FaceRecognitionResult {
+    nonisolated func recognize(in cameraFrame: CameraFrame, preferNear previousBoundingBox: CGRect? = nil) throws -> FaceRecognitionResult {
+        let frame = cameraFrame.image
         let faces = try FaceDetector.detectFaces(in: frame)
         if let face = Self.selectDominantFace(in: faces, preferNear: previousBoundingBox) {
-            return try recognize(face, in: frame)
+            return try recognize(face, in: frame, camera: cameraFrame)
         }
         // Vision boxes a masked face tighter than a bare one, so at the same distance it can fall short of the cutoff.
         guard let face = Self.selectDominantFace(
             in: faces, preferNear: previousBoundingBox, minimumWidth: Self.minimumProminentFaceWidth * Self.maskedWidthRatio
         ) else { throw FaceRecognitionPipelineError.noFaceDetected }
-        let result = try recognize(face, in: frame)
-        guard maskedEmbedding(of: face, in: frame) != nil || isCovered(result) else {
+        let result = try recognize(face, in: frame, camera: cameraFrame)
+        guard result.masked.reading != nil || isCovered(result) else {
             throw FaceRecognitionPipelineError.noFaceDetected
         }
         return result
     }
 
     /// Aligns and embeds an already-chosen face; enrollment uses this to bypass the prominence filter so a too-small face reads as "move closer" rather than "nobody there".
-    nonisolated func recognize(_ face: DetectedFace, in frame: CGImage) throws -> FaceRecognitionResult {
+    nonisolated func recognize(_ face: DetectedFace, in frame: CGImage, camera: CameraFrame? = nil) throws -> FaceRecognitionResult {
         let inputImage: CGImage
         let tier: AlignmentTier
         if embedder.requiresAlignment {
@@ -89,7 +91,7 @@ final class FaceRecognitionPipeline {
         }
 
         let embedding = try embedder.embedding(for: inputImage)
-        return FaceRecognitionResult(embedding: embedding, alignedImage: inputImage, alignmentTier: tier, quality: face.quality, face: face)
+        return FaceRecognitionResult(embedding: embedding, alignedImage: inputImage, alignmentTier: tier, quality: face.quality, face: face, masked: masked(face, in: frame, camera: camera))
     }
 
     /// Runs the embedder once on a blank image so its one-time setup cost isn't paid mid-scan.
@@ -172,7 +174,7 @@ extension FaceRecognitionPipeline {
 
     /// Who this is, trying again as a masked face if the ordinary comparison finds nobody.
     nonisolated func match(
-        _ result: FaceRecognitionResult, in frame: CGImage, against identities: [FaceIdentity], threshold: Float
+        _ result: FaceRecognitionResult, against identities: [FaceIdentity], threshold: Float
     ) async -> FaceMatch {
         let scored = score(result.embedding, against: identities.filter { !$0.isEyeAlignedScan })
         let closest = scored.first?.centroidSimilarity ?? 0
@@ -182,7 +184,7 @@ extension FaceRecognitionPipeline {
         let uncovered = identities.filter { !$0.isCoveredScan }
         let maskedScans = identities.filter(\.isEyeAlignedScan)
         return await Task.detached(priority: .userInitiated) { [self] () -> FaceMatch in
-            guard let embedding = try? CoveredFace.embedding(of: result.face, in: frame, using: embedder) else { return FaceMatch(closest: closest) }
+            guard let embedding = result.masked.reading?.embedding else { return FaceMatch(closest: closest) }
             let masked = score(embedding, against: maskedScans)
             let match = bestMatch(
                 in: masked,
@@ -192,17 +194,33 @@ extension FaceRecognitionPipeline {
         }.value
     }
 
-    /// Whether an eye-aligned embedding belongs to someone who scanned themselves in a mask.
-    nonisolated func isKnownInMask(_ embedding: [Float], among identities: [FaceIdentity], threshold: Float) -> Bool {
+    /// Whether an embedding belongs to someone enrolled: a masked reading against masked scans, or an ordinary one.
+    nonisolated func isKnown(_ embedding: [Float], masked: Bool, among identities: [FaceIdentity], threshold: Float) -> Bool {
         bestMatch(
-            in: score(embedding, against: identities.filter(\.isEyeAlignedScan)),
-            threshold: CoveredFace.threshold(forMatchThreshold: threshold, maskedScan: true)
+            in: score(embedding, against: identities.filter { $0.isEyeAlignedScan == masked }),
+            threshold: masked ? CoveredFace.threshold(forMatchThreshold: threshold, maskedScan: true) : threshold
         ) != nil
     }
 
     /// For scanning someone in a mask: `nil` until a mask is on and both eyes are clear.
     nonisolated func maskedEmbedding(of face: DetectedFace, in frame: CGImage) -> [Float]? {
-        (try? CoveredFace.embedding(of: face, in: frame, using: embedder)) ?? nil
+        masked(face, in: frame, camera: nil).reading?.embedding
+    }
+
+    nonisolated private func masked(_ face: DetectedFace, in frame: CGImage, camera: CameraFrame?) -> MaskedFace {
+        let embedder = self.embedder
+        return MaskedFace {
+            CoveredFace.reading(of: face, in: frame, closeUp: {
+                let box = face.boundingBox
+                if let camera {
+                    // `renderCrop` adds its own margin; together they leave half a face on every side.
+                    return CameraManager.renderCrop(from: camera, imageRect: box.insetBy(dx: -box.width * 0.27, dy: -box.height * 0.27), maxEdge: 640)
+                }
+                let rect = box.insetBy(dx: -box.width / 2, dy: -box.height / 2).integral
+                    .intersection(CGRect(x: 0, y: 0, width: frame.width, height: frame.height))
+                return frame.cropping(to: rect).map { RenderedCrop(image: $0, workingRect: rect) }
+            }, using: embedder)
+        }
     }
 
     /// Whether a mask was worn in an already recognised frame, recorded with every enrolled sample.

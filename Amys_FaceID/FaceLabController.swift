@@ -159,7 +159,7 @@ final class FaceLabController {
         let pipeline = self.pipeline
         do {
             let (result, livenessFrame, overlay) = try await Task.detached(priority: .userInitiated) {
-                let result = try pipeline.recognize(in: cameraFrame.image)
+                let result = try pipeline.recognize(in: cameraFrame)
                 let faceCrop = CameraManager.renderCrop(from: cameraFrame, imageRect: result.face.boundingBox)
                 let extracted = LivenessFeatureExtractor.extractWithGlareOverlay(
                     from: result, frame: cameraFrame.image, faceCrop: faceCrop, using: pipeline.embedder

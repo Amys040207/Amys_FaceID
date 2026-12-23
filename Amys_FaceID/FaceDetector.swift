@@ -68,6 +68,20 @@ nonisolated enum FaceDetector {
         }
     }
 
+    /// Landmarks looked for inside boxes of the caller's choosing (normalized, bottom-left origin).
+    static func landmarks(in image: CGImage, boxes: [CGRect]) -> [DetectedFace] {
+        let request = VNDetectFaceLandmarksRequest()
+        request.inputFaceObservations = boxes.map { VNFaceObservation(boundingBox: $0) }
+        try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        let imageSize = CGSize(width: image.width, height: image.height)
+        return (request.results ?? []).map {
+            DetectedFace(
+                boundingBox: convertToImageSpace($0.boundingBox, imageSize: imageSize), normalizedBoundingBox: $0.boundingBox,
+                quality: nil, yaw: nil, roll: nil, pitch: nil, landmarks: $0.landmarks, imageSize: imageSize
+            )
+        }
+    }
+
     /// Vision's normalized rect has origin at bottom-left; `CGImage.cropping`
     /// expects pixel coordinates with origin at top-left. This flips the Y axis.
     static func convertToImageSpace(_ normalizedRect: CGRect, imageSize: CGSize) -> CGRect {

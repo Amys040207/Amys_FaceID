@@ -16,11 +16,11 @@ nonisolated enum LivenessFeatureExtractor {
     ///   112x112 warp with no room around the face for `DeviceBezelDetector` to see a device edge).
     static func extract(
         from result: FaceRecognitionResult, frame: CGImage, faceCrop: RenderedCrop? = nil, timestamp: Date = Date(),
-        using embedder: FaceEmbedder, isKnownInMask: ([Float]) -> Bool = { _ in false }
+        using embedder: FaceEmbedder, isKnown: (_ embedding: [Float], _ masked: Bool) -> Bool = { _, _ in false }
     ) -> LivenessFrame {
         extractWithGlareOverlay(
             from: result, frame: frame, faceCrop: faceCrop, timestamp: timestamp, renderOverlay: false, using: embedder,
-            isKnownInMask: isKnownInMask
+            isKnown: isKnown
         ).frame
     }
 
@@ -28,7 +28,7 @@ nonisolated enum LivenessFeatureExtractor {
     static func extractWithGlareOverlay(
         from result: FaceRecognitionResult, frame: CGImage, faceCrop: RenderedCrop?,
         timestamp: Date = Date(), renderOverlay: Bool = true, using embedder: FaceEmbedder,
-        isKnownInMask: ([Float]) -> Bool = { _ in false }
+        isKnown: (_ embedding: [Float], _ masked: Bool) -> Bool = { _, _ in false }
     ) -> (frame: LivenessFrame, glareOverlay: CGImage?) {
         let face = result.face
         let deviceOverlap = DeviceBezelDetector.detect(in: frame, faceBoundingBox: face.boundingBox).faceOverlapFraction
@@ -37,8 +37,14 @@ nonisolated enum LivenessFeatureExtractor {
             let glare = GlareCueExtractor.analyze(faceCrop: crop.image, mask: mask, renderOverlay: renderOverlay)
             // A pale mask and reflections on lenses look just like glare on a phone's glass. Only checked for when glare was
             // seen, which is rare, so other frames cost nothing extra.
-            guard let sample = glare?.sample, LivenessCues.glareLevel(sample) >= LivenessTuning.default.glossLevel,
-                  let worn = wornArea(on: result, in: frame, crop: crop, using: embedder, isKnownInMask: isKnownInMask) else { return glare }
+            guard let sample = glare?.sample, LivenessCues.glareLevel(sample) >= LivenessTuning.default.glossLevel else { return glare }
+            guard let worn = wornArea(on: result, in: frame, crop: crop, using: embedder, isKnown: isKnown) else {
+                // A mask whose wearer couldn't be read: this frame can't unlock anything, so its glare isn't held against
+                // the frames that can.
+                let isUnreadMask = result.masked.reading == nil && !isKnown(result.embedding, false)
+                    && (try? CoveredFace.isCovered(result.alignedImage, embedding: result.embedding, using: embedder)) == true
+                return isUnreadMask ? nil : glare
+            }
             mask.worn = worn
             return GlareCueExtractor.analyze(faceCrop: crop.image, mask: mask, renderOverlay: renderOverlay)
         }
@@ -50,21 +56,22 @@ nonisolated enum LivenessFeatureExtractor {
     /// rarely set off the glare cue, so they get no such allowance.
     static func wornArea(
         on result: FaceRecognitionResult, in frame: CGImage, crop: RenderedCrop, using embedder: FaceEmbedder,
-        isKnownInMask: ([Float]) -> Bool = { _ in false }
+        isKnown: (_ embedding: [Float], _ masked: Bool) -> Bool = { _, _ in false }
     ) -> GlareFaceMask.WornArea? {
         let face = result.face
-        guard let landmarks = face.landmarks,
-              let leftEye = LandmarkGeometry.eyeCenter(pupil: landmarks.leftPupil, eye: landmarks.leftEye, imageSize: face.imageSize),
-              let rightEye = LandmarkGeometry.eyeCenter(pupil: landmarks.rightPupil, eye: landmarks.rightEye, imageSize: face.imageSize)
-        else { return nil }
-        let aligned = FaceAligner.alignByEyes(face, from: frame) ?? result.alignedImage
-        guard let embedding = try? embedder.embedding(for: aligned) else { return nil }
+        let reading = result.masked.reading
+        let eyes = reading?.eyes ?? [
+            face.landmarks.flatMap { LandmarkGeometry.eyeCenter(pupil: $0.leftPupil, eye: $0.leftEye, imageSize: face.imageSize) },
+            face.landmarks.flatMap { LandmarkGeometry.eyeCenter(pupil: $0.rightPupil, eye: $0.rightEye, imageSize: face.imageSize) },
+        ].compactMap { $0 }
+        guard eyes.count == 2 else { return nil }
         // Someone who scanned themselves in a mask and matches it now is sure enough at the ordinary level.
-        let similarity = isKnownInMask(embedding) ? CoveredFace.coveredSimilarity : CoveredFace.certainSimilarity
-        guard (try? CoveredFace.isCovered(aligned, embedding: embedding, using: embedder, atLeast: similarity)) == true else { return nil }
-        return .init(
-            eyes: [leftEye, rightEye].map(crop.cropPoint(fromWorking:)), hasGlasses: FaceDetector.wearsGlasses(face, in: frame)
-        )
+        let isKnownMasked = reading.map { isKnown($0.embedding, true) } ?? false
+        guard (try? CoveredFace.isCovered(
+            reading?.aligned ?? result.alignedImage, embedding: reading?.embedding ?? result.embedding, using: embedder,
+            atLeast: isKnownMasked ? CoveredFace.coveredSimilarity : CoveredFace.certainSimilarity
+        )) == true else { return nil }
+        return .init(eyes: eyes.map(crop.cropPoint(fromWorking:)), hasGlasses: FaceDetector.wearsGlasses(face, in: frame))
     }
 
     /// The face oval the glare cue measures inside, in `crop`'s pixels. Landmarks give the real head shape; without

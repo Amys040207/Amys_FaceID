@@ -152,10 +152,10 @@ final class SystemPromptCoordinator {
             let people = FaceEnrollmentStore.shared.activeIdentities
             let threshold = faceUnlock.matchThreshold
             let outcome = await Task.detached(priority: .userInitiated) { () -> (FaceRecognitionResult, LivenessFrame)? in
-                guard let result = try? pipeline.recognize(in: frame.image, preferNear: previousBox) else { return nil }
+                guard let result = try? pipeline.recognize(in: frame, preferNear: previousBox) else { return nil }
                 let crop = CameraManager.renderCrop(from: frame, imageRect: result.face.boundingBox)
                 return (result, LivenessFeatureExtractor.extract(from: result, frame: frame.image, faceCrop: crop, using: pipeline.embedder) {
-                    pipeline.isKnownInMask($0, among: people, threshold: threshold)
+                    pipeline.isKnown($0, masked: $1, among: people, threshold: threshold)
                 })
             }.value
             guard let (result, livenessFrame) = outcome else {
@@ -176,7 +176,7 @@ final class SystemPromptCoordinator {
             }
 
             let matched = await pipeline.match(
-                result, in: frame.image, against: FaceEnrollmentStore.shared.activeIdentities, threshold: faceUnlock.matchThreshold
+                result, against: FaceEnrollmentStore.shared.activeIdentities, threshold: faceUnlock.matchThreshold
             )
             if matched.identity != nil {
                 wrongFaceSince = nil
