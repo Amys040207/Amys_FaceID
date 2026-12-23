@@ -110,6 +110,14 @@ final class EdgeLightController {
 
     // MARK: - Brightness
 
+    /// Turns the light on once `decider` has seen enough dark frames. The caller hides it when its scan ends.
+    func showIfDark(_ image: CGImage, decider: inout EdgeLightDecider) {
+        let settings = FaceIDMacOSSettings.shared
+        guard settings.edgeLightEnabled, decider.wantsSample,
+              decider.record(luma: Self.averageLuma(of: image), threshold: settings.edgeLightSensitivity.lumaThreshold) else { return }
+        show()
+    }
+
     /// Mean luma of `image`, 0 (black) to 1 (white). Averages a tiny downsample, so it's cheap enough to run per frame.
     nonisolated static func averageLuma(of image: CGImage) -> Double {
         let width = 32, height = 18

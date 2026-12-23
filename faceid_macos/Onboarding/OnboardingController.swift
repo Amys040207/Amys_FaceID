@@ -593,6 +593,7 @@ final class OnboardingController {
 
     /// Note `pendingName` deliberately survives — no reason to make the user retype it.
     private func resetEnrollmentState() {
+        EdgeLightController.shared.hide()
         nameError = nil
         capture = EnrollmentCapture()
         hintedPose = nil
@@ -610,6 +611,9 @@ final class OnboardingController {
         passwordError = nil
     }
 
+    /// Lights the user's face when the room is too dark to scan it.
+    @ObservationIgnored private var edgeLight = EdgeLightDecider(alreadyOn: false)
+
     private func beginEnrollment() {
         guard step == .enroll else { return }
         guideVisible = true
@@ -621,6 +625,7 @@ final class OnboardingController {
         lastFaceAt = nil
         centerCorrection = nil
         cameraRevealed = false
+        edgeLight = EdgeLightDecider(alreadyOn: EdgeLightController.shared.isShown)
         Task { await camera.start() }
         // First inference compiles the model; do it behind the title, not on the first pose.
         Task.detached(priority: .userInitiated) { [pipeline] in pipeline.warmUp() }
@@ -653,6 +658,7 @@ final class OnboardingController {
         revealTask?.cancel()
         revealTask = nil
         camera.stop()
+        EdgeLightController.shared.hide()
     }
 
     // MARK: - Permissions
@@ -789,6 +795,7 @@ final class OnboardingController {
               let cameraFrame = camera.currentFrame else { return }
         isProcessingFrame = true
         defer { isProcessingFrame = false }
+        EdgeLightController.shared.showIfDark(cameraFrame.image, decider: &edgeLight)
 
         let minimumWidth = isTooFar ? tooFarExitWidth : tooFarEnterWidth
         let image = cameraFrame.image
@@ -902,6 +909,7 @@ final class OnboardingController {
         try? await Task.sleep(for: .seconds(remaining))
 
         camera.stop()
+        EdgeLightController.shared.hide()
 
         navDirection = .forward
         if let look = scanningLook {

@@ -97,6 +97,7 @@ final class SystemPromptCoordinator {
             guard let self else { return }
             let failure = await self.recognize()
             self.camera.stop()
+            EdgeLightController.shared.hide()
             guard !Task.isCancelled, self.prompt?.windowID == prompt.windowID else { return }
             if let failure {
                 self.fail(failure)
@@ -120,6 +121,7 @@ final class SystemPromptCoordinator {
         scanTask?.cancel()
         scanTask = nil
         camera.stop()
+        EdgeLightController.shared.hide()
     }
 
     /// - Returns: `nil` once a live, enrolled face is confirmed, otherwise why it wasn't. Liveness is always on and always
@@ -137,6 +139,7 @@ final class SystemPromptCoordinator {
         var wrongFaceSince: ContinuousClock.Instant?
         var lastBox: CGRect?
         var lastFrameID: UInt64?
+        var edgeLight = EdgeLightDecider(alreadyOn: EdgeLightController.shared.isShown)
 
         while ContinuousClock.now < deadline, !Task.isCancelled {
             guard let frame = camera.currentFrame, frame.id != lastFrameID else {
@@ -144,6 +147,7 @@ final class SystemPromptCoordinator {
                 continue
             }
             lastFrameID = frame.id
+            EdgeLightController.shared.showIfDark(frame.image, decider: &edgeLight)
             let previousBox = lastBox
             let outcome = await Task.detached(priority: .userInitiated) { () -> (FaceRecognitionResult, LivenessFrame)? in
                 guard let result = try? pipeline.recognize(in: frame.image, preferNear: previousBox) else { return nil }
