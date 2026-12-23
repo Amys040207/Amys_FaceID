@@ -22,6 +22,12 @@ struct Visit: Codable, Identifiable, Equatable {
     let reason: Reason
     /// A small JPEG of the face.
     let photo: Data?
+
+    var reasonText: String { reason == .notLive ? tr("Maybe a photo or a screen") : tr("Face not recognized") }
+
+    var dateText: String {
+        date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Locale(identifier: AppLanguage.current.rawValue)))
+    }
 }
 
 @Observable
@@ -60,9 +66,11 @@ final class VisitorLog {
         guard settings.logsVisitors, SecureCredentialManager.isSessionUnlocked else { return }
         if let last = visits.first, Date().timeIntervalSince(last.date) < Self.sameVisit { return }
         let photo = settings.photographsVisitors ? face.flatMap(Self.jpeg) : nil
-        visits.insert(Visit(date: Date(), reason: reason, photo: photo), at: 0)
+        let visit = Visit(date: Date(), reason: reason, photo: photo)
+        visits.insert(visit, at: 0)
         forgetOld()
         save()
+        VisitorMail.shared.send(visit)
     }
 
     func remove(_ visit: Visit) {

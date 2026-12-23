@@ -51,7 +51,7 @@ Mở khoá Mac bằng webcam: nhìn vào máy, bé mochi ở tai thỏ nhận ra
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/images/vi-faces.webp" alt="Nhiều khuôn mặt"><br><b>Nhiều khuôn mặt</b><br>Thêm người nhà, hoặc quét thêm lúc đeo kính, khẩu trang.</td>
-<td width="50%" valign="top"><img src="docs/images/vi-visitors.webp" alt="Người lạ"><br><b>Người lạ</b><br>Ghi lại lần mở khoá trượt. Chụp ảnh là tuỳ chọn, tự xoá sau 30 ngày.</td>
+<td width="50%" valign="top"><img src="docs/images/vi-visitors.webp" alt="Người lạ"><br><b>Người lạ</b><br>Ghi lại lần mở khoá trượt. Chụp ảnh và gửi về email là tuỳ chọn.</td>
 </tr>
 </table>
 
@@ -112,11 +112,11 @@ Chỉ nên dùng nếu bạn chấp nhận những điều trên.
 <summary><b>🛡️ Dữ liệu của tôi đi đâu?</b></summary>
 <br>
 
-Không đi đâu cả, mọi thứ chạy trên máy bạn.
+Không đi đâu cả, mọi thứ chạy trên máy bạn. Chỉ khi bạn tự bật gửi email thì app mới gửi thư, từ hộp thư của bạn về chính nó.
 
 - **Khuôn mặt:** mỗi khung hình được đổi thành 512 con số rồi bỏ ảnh đi. Các con số được mã hoá AES-GCM.
 - **Mật khẩu:** được mã hoá, khoá giải mã do Secure Enclave (bản tải sẵn) hoặc Keychain (bản tự build) giữ, phải có Touch ID hoặc mật khẩu máy mới mở được.
-- **Ảnh người lạ:** mặc định tắt. Nếu bật, ảnh cũng được mã hoá và tự xoá sau 30 ngày.
+- **Ảnh người lạ:** mặc định tắt. Nếu bật, ảnh cũng được mã hoá và tự xoá sau 30 ngày. Muốn nhận qua Gmail thì thiết lập ở Cài đặt → Người lạ, bằng mật khẩu ứng dụng của Google.
 - **Vị trí:** chỉ dùng khi bạn bật Địa điểm tin cậy.
 
 Bạn xoá được tất cả bất cứ lúc nào trong Cài đặt.

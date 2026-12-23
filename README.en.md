@@ -51,7 +51,7 @@ Unlock your Mac with its webcam: look at it, the mochi in the notch recognises y
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/images/en-faces.webp" alt="Several faces"><br><b>Several faces</b><br>Add your family, or scan again in glasses or a mask.</td>
-<td width="50%" valign="top"><img src="docs/images/en-visitors.webp" alt="Visitors"><br><b>Visitors</b><br>Notes failed unlocks. Photos are optional and deleted after 30 days.</td>
+<td width="50%" valign="top"><img src="docs/images/en-visitors.webp" alt="Visitors"><br><b>Visitors</b><br>Notes failed unlocks. Photos and email alerts are optional.</td>
 </tr>
 </table>
 
@@ -132,7 +132,7 @@ Amys_FaceID is a convenience feature, not a security upgrade. Only continue if y
 | **Trusted places** | Only use Amys_FaceID at locations or on Wi-Fi networks you trust. Everywhere else it stays paused. |
 | **Multiple identities** | Enroll several people, or several versions of yourself — with glasses, a beard, different lighting. Toggle any of them off without deleting. |
 | **Lock when you leave** | Optional, off by default. After 1–10 minutes without mouse or keyboard use, takes a short look through the camera and locks the Mac if you're not there. The camera light turns on for each look. |
-| **Visitors** | Notes when a face couldn't unlock your Mac. Photos are optional and off by default. Encrypted on this Mac and deleted after 30 days. |
+| **Visitors** | Notes when a face couldn't unlock your Mac. Photos are optional and off by default. Encrypted on this Mac and deleted after 30 days. Can also email each attempt from your own Gmail, iCloud or Yahoo mailbox to itself, with an app password; off until you set it up. |
 | **Vietnamese and English** | Pick on the first screen, switch any time in Settings → General. |
 | **Liveness checks** | Watches for the motion and reflections that separate a real face from a photo. *Light* or *Heavy* strictness, or off. |
 | **System password dialogs** | Optional. Adds a “Use Face” button under macOS's own password dialogs. Nothing is scanned until you click it, and liveness checks are always on. Does not cover websites, other apps' logins or `sudo` in Terminal. |
@@ -152,7 +152,7 @@ Amys_FaceID is a convenience feature, not a security upgrade. Only continue if y
 
 ### Face data
 
-Amys_FaceID never stores camera images, with one exception you have to turn on yourself: small photos of failed unlock attempts (Settings → Visitors), encrypted like everything else and deleted after 30 days. During enrollment, each captured face is converted into a **512-dimensional embedding** using an ArcFace-based Core ML model. The original frame is then discarded.
+Amys_FaceID never stores camera images, with one exception you have to turn on yourself: small photos of failed unlock attempts (Settings → Visitors), encrypted like everything else and deleted after 30 days. Nothing is sent anywhere unless you set up email alerts there, which go from your own mailbox to itself. During enrollment, each captured face is converted into a **512-dimensional embedding** using an ArcFace-based Core ML model. The original frame is then discarded.
 
 Embeddings are stored locally and encrypted with **AES-GCM**.
 

@@ -47,8 +47,14 @@ struct VisitorsSettingsPage: View {
                 }
                 .disabled(!settings.logsVisitors)
                 .opacity(settings.logsVisitors ? 1 : 0.4)
+                SettingsGroupDivider()
+                VisitorMailRow()
+                    .disabled(!settings.logsVisitors)
+                    .opacity(settings.logsVisitors ? 1 : 0.4)
             }
-            SettingsCaption(text: tr("Encrypted on this Mac, never sent anywhere, and deleted after 30 days. If other people use this Mac, tell them before you turn photos on."))
+            SettingsCaption(text: VisitorMail.shared.account == nil
+                ? tr("Encrypted on this Mac, never sent anywhere, and deleted after 30 days. If other people use this Mac, tell them before you turn photos on.")
+                : tr("Encrypted on this Mac and deleted after 30 days. Copies in your mailbox stay until you delete them. If other people use this Mac, tell them before you turn photos on."))
 
             if log.visits.isEmpty {
                 emptyState
@@ -90,6 +96,109 @@ struct VisitorsSettingsPage: View {
     }
 }
 
+/// Connects the mailbox attempts are sent to, and says where they go once it is.
+private struct VisitorMailRow: View {
+    private let mail = VisitorMail.shared
+
+    @State private var isSettingUp = false
+    @State private var address = ""
+    @State private var password = ""
+    @State private var isConnecting = false
+    @State private var problem: String?
+
+    private static let appPasswordPage = URL(string: "https://myaccount.google.com/apppasswords")!
+
+    var body: some View {
+        SettingsRowContent(
+            title: tr("Email me each attempt"),
+            icon: "envelope.fill",
+            subtitle: mail.account.map { tr("Goes to %@", $0.address) } ?? tr("With the photo, from your mailbox to itself.")
+        ) {
+            if mail.account != nil {
+                SettingsActionButton(title: tr("Turn off"), isDestructive: true) { mail.disconnect() }
+            } else if !isSettingUp {
+                SettingsPrimaryButton(title: tr("Set up"), compact: true) { isSettingUp = true }
+            }
+        }
+        if mail.account != nil {
+            if let problem = mail.problem { note(problem, isProblem: true) }
+        } else if isSettingUp {
+            form
+        }
+    }
+
+    @ViewBuilder private var form: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            field { TextField(tr("Your Gmail address"), text: $address).textContentType(.emailAddress) }
+            field { SecureField(tr("App password (16 letters)"), text: $password).onSubmit(connect) }
+            HStack(spacing: 10) {
+                Link(tr("Get an app password"), destination: Self.appPasswordPage)
+                    .font(.system(size: 12, weight: .medium))
+                Spacer(minLength: 8)
+                Button(tr("Cancel")) { close() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(SettingsMetrics.textSecondary)
+                SettingsPrimaryButton(
+                    title: isConnecting ? tr("Sending a test…") : tr("Connect"),
+                    isEnabled: !isConnecting && !address.isEmpty && !password.isEmpty, compact: true, action: connect
+                )
+            }
+        }
+        .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
+        .padding(.bottom, problem == nil ? 12 : 8)
+        if let problem { note(problem, isProblem: true) }
+        note(tr("Google only gives app passwords to accounts with 2-Step Verification on. iCloud and Yahoo app passwords work too."))
+    }
+
+    private func field(_ content: () -> some View) -> some View {
+        content()
+            .textFieldStyle(.plain)
+            .font(.system(size: 13))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(SettingsMetrics.neutralButtonFill, in: Capsule())
+            .overlay(Capsule().strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth))
+            .disabled(isConnecting)
+    }
+
+    private func note(_ text: String, isProblem: Bool = false) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .foregroundStyle(isProblem ? SettingsMetrics.qualityFairColor : SettingsMetrics.textTertiary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
+            .padding(.bottom, 12)
+    }
+
+    private func connect() {
+        guard !isConnecting else { return }
+        guard let account = MailAccount(address: address, password: password) else {
+            problem = tr("That doesn't look like an email address.")
+            return
+        }
+        isConnecting = true
+        problem = nil
+        Task {
+            do {
+                try await mail.connect(account)
+                close()
+            } catch {
+                problem = error.localizedDescription
+            }
+            isConnecting = false
+        }
+    }
+
+    private func close() {
+        isSettingUp = false
+        address = ""
+        password = ""
+        problem = nil
+    }
+}
+
 private struct VisitRow: View {
     let visit: Visit
     let onDelete: () -> Void
@@ -118,10 +227,10 @@ private struct VisitRow: View {
                     .background(SettingsMetrics.neutralButtonFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(visit.reason == .notLive ? tr("Maybe a photo or a screen") : tr("Face not recognized"))
+                Text(visit.reasonText)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(SettingsMetrics.textPrimary)
-                Text(visit.date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(Locale(identifier: AppLanguage.current.rawValue))))
+                Text(visit.dateText)
                     .font(.system(size: 12))
                     .foregroundStyle(SettingsMetrics.textSecondary)
             }

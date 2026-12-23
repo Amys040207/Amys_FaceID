@@ -154,6 +154,7 @@ struct PasswordSettingsPage: View {
         do {
             FaceEnrollmentStore.shared.deleteAll()
             VisitorLog.shared.removeAll()
+            VisitorMail.shared.disconnect()
             try SecureCredentialManager.deletePassword()
             pocController.refreshCredentialStatus()
             statusMessage = tr("Password and face enrollment removed.")
