@@ -160,15 +160,24 @@ extension FaceRecognitionPipeline {
     nonisolated func match(
         _ result: FaceRecognitionResult, in frame: CGImage, against identities: [FaceIdentity], threshold: Float
     ) async -> FaceMatch {
-        if let match = bestMatch(in: score(result.embedding, against: identities), threshold: threshold) {
+        if let match = bestMatch(in: score(result.embedding, against: identities.filter { !$0.isEyeAlignedScan }), threshold: threshold) {
             return FaceMatch(identity: match, wearsMask: match.identity.isCoveredScan)
         }
         let uncovered = identities.filter { !$0.isCoveredScan }
+        let maskedScans = identities.filter(\.isEyeAlignedScan)
         return await Task.detached(priority: .userInitiated) { [self] () -> FaceMatch in
             guard let embedding = try? CoveredFace.embedding(of: result.face, in: frame, using: embedder) else { return FaceMatch() }
-            let match = bestMatch(in: score(embedding, against: uncovered), threshold: CoveredFace.threshold(forMatchThreshold: threshold))
+            let match = bestMatch(
+                in: score(embedding, against: maskedScans),
+                threshold: CoveredFace.threshold(forMatchThreshold: threshold, maskedScan: true)
+            ) ?? bestMatch(in: score(embedding, against: uncovered), threshold: CoveredFace.threshold(forMatchThreshold: threshold))
             return FaceMatch(identity: match, wearsMask: true)
         }.value
+    }
+
+    /// For scanning someone in a mask: `nil` until a mask is on and both eyes are clear.
+    nonisolated func maskedEmbedding(of face: DetectedFace, in frame: CGImage) -> [Float]? {
+        (try? CoveredFace.embedding(of: face, in: frame, using: embedder)) ?? nil
     }
 
     /// Whether a mask was worn in an already recognised frame, recorded with every enrolled sample.

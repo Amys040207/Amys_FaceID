@@ -378,6 +378,9 @@ final class OnboardingController {
     /// Last frame with a usable face, for `faceLossGrace`.
     private var lastFaceAt: ContinuousClock.Instant?
     private var isProcessingFrame = false
+    /// While scanning a masked look: when a mask with clear eyes above it was last seen.
+    private var maskSeenAt: ContinuousClock.Instant = .now
+    private var isMaskUnseen = false
     /// Set once in `beginEnrollment()` so only the very start is held back.
     private var captureReadyAt: ContinuousClock.Instant = .now
 
@@ -394,6 +397,9 @@ final class OnboardingController {
         guard cameraRevealed else { return centerInstruction }
         if capture.isTooFarTurned { return tr("Ease back a little") }
         if isTooFar { return tr("Bring your face closer") }
+        if capture.isMasked {
+            return isMaskUnseen ? tr("Put your mask on\nand keep both eyes clear") : centerInstruction
+        }
         guard centerCaptured else {
             return centerCorrection?.instruction ?? centerInstruction
         }
@@ -599,6 +605,7 @@ final class OnboardingController {
         hintedPose = nil
         lastFaceAt = nil
         isTooFar = false
+        isMaskUnseen = false
         centerCorrection = nil
         enrollmentComplete = false
         completionRingVisible = false
@@ -619,8 +626,8 @@ final class OnboardingController {
         guideVisible = true
         cameraPreviewVisible = true
         showCheckmark = false
-        capture = EnrollmentCapture()
-        if scanningLook?.coversMouth == true { capture.qualityFloor = 0.05 }
+        capture = EnrollmentCapture(isMasked: scanningLook?.coversMouth == true)
+        maskSeenAt = .now
         hintedPose = nil
         lastFaceAt = nil
         centerCorrection = nil
@@ -819,14 +826,14 @@ final class OnboardingController {
             isTooFar = true
         case .face(let face):
             isTooFar = false
-            guard let yaw = face.yaw, let pitch = face.pitch else {
+            guard let yaw = face.yaw ?? (capture.isMasked ? 0 : nil), let pitch = face.pitch ?? (capture.isMasked ? 0 : nil) else {
                 loseFace(at: now)
                 return
             }
             faceDetected = true
             lastFaceAt = now
             capture.track(yaw: yaw, pitch: pitch, at: now)
-            centerCorrection = centerCaptured ? nil : centerCorrectionDirection()
+            centerCorrection = centerCaptured || capture.isMasked ? nil : centerCorrectionDirection()
             hintedPose = capture.stalledPose(at: now)
             await captureSample(of: face, in: image, at: now)
         }
@@ -851,6 +858,21 @@ final class OnboardingController {
               let yaw = capture.yaw, let pitch = capture.pitch else { return }
 
         let pipeline = self.pipeline
+        if capture.isMasked {
+            let embedding = await Task.detached(priority: .userInitiated) { pipeline.maskedEmbedding(of: face, in: image) }.value
+            guard step == .enroll, !enrollmentComplete, capture.isMasked else { return }
+            guard let embedding else {
+                if now - maskSeenAt > .seconds(2) { isMaskUnseen = true }
+                return
+            }
+            maskSeenAt = now
+            isMaskUnseen = false
+            await keep(EnrollmentCapture.Sample(
+                embedding: embedding, pose: pose, quality: face.quality,
+                capturedAt: Date(), yaw: yaw, pitch: pitch, isCovered: true, isEyeAligned: true
+            ), at: now)
+            return
+        }
         let outcome = await Task.detached(priority: .userInitiated) { () -> (FaceRecognitionResult, Bool)? in
             guard let result = try? pipeline.recognize(face, in: image) else { return nil }
             return (result, pipeline.isCovered(result))
@@ -859,14 +881,14 @@ final class OnboardingController {
         // isn't accepted toward enrollment.
         guard step == .enroll, !enrollmentComplete, let (result, isCovered) = outcome, result.alignmentTier == .fivePoint else { return }
 
-        let progressed = capture.add(
-            EnrollmentCapture.Sample(
-                embedding: result.embedding, pose: pose, quality: result.quality,
-                capturedAt: Date(), yaw: yaw, pitch: pitch, isCovered: isCovered
-            ),
-            at: now
-        )
-        guard progressed else { return }
+        await keep(EnrollmentCapture.Sample(
+            embedding: result.embedding, pose: pose, quality: result.quality,
+            capturedAt: Date(), yaw: yaw, pitch: pitch, isCovered: isCovered
+        ), at: now)
+    }
+
+    private func keep(_ sample: EnrollmentCapture.Sample, at now: ContinuousClock.Instant) async {
+        guard capture.add(sample, at: now) else { return }
         centerCorrection = nil
         hintedPose = nil
         if FaceIDMacOSSettings.shared.hapticFeedbackEnabled {
@@ -966,7 +988,8 @@ final class OnboardingController {
     private var capturedSamples: [FaceSample] {
         capture.allSamples.map {
             FaceSample(
-                embedding: $0.embedding, pose: $0.pose.name, capturedAt: $0.capturedAt, quality: $0.quality, isCovered: $0.isCovered
+                embedding: $0.embedding, pose: $0.pose.name, capturedAt: $0.capturedAt, quality: $0.quality,
+                isCovered: $0.isCovered, isEyeAligned: $0.isEyeAligned
             )
         }
     }

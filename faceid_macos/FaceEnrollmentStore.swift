@@ -18,6 +18,8 @@ struct FaceSample: Codable, Equatable {
     let quality: Float?
     /// Whether a mask was worn. Nil for samples saved before this was recorded.
     var isCovered: Bool?
+    /// Lined up by the eyes alone (see `CoveredFace`), so only comparable with a face lined up the same way.
+    var isEyeAligned: Bool?
 }
 
 extension FaceSample {
@@ -32,8 +34,10 @@ extension FaceSample {
 
     var qualityTier: QualityTier {
         guard let quality else { return .unrated }
-        if quality < 0.4 { return .poor }
-        if quality < 0.5 { return .fair }
+        // Vision scores anyone in a mask lower; measured on real photos, by about this much.
+        let allowance: Float = isCovered == true ? 0.2 : 0
+        if quality < 0.4 - allowance { return .poor }
+        if quality < 0.5 - allowance { return .fair }
         return .good
     }
 }
@@ -86,8 +90,18 @@ struct FaceIdentity: Codable, Identifiable, Equatable {
         FaceEmbedding.average(samples.map(\.embedding))
     }
 
-    /// Scanned with a mask on. Two masked strangers look alike, so such a scan only ever counts at the full match
-    /// threshold, never at the lower one for covered faces.
+    /// A masked scan lined up by the eyes. Has its own threshold, and is only compared with masked faces.
+    nonisolated var isEyeAlignedScan: Bool {
+        !samples.isEmpty && samples.allSatisfy { $0.isEyeAligned == true }
+    }
+
+    /// Scanned in a mask by an older version, which lined the face up by a nose and mouth it couldn't see.
+    nonisolated var needsMaskRescan: Bool {
+        FaceLook.look(ofName: name)?.coversMouth == true && !isEyeAlignedScan
+    }
+
+    /// Scanned with a mask on. Two masked strangers look alike, so such a scan never counts at the low threshold meant for
+    /// comparing a masked face with a bare one.
     nonisolated var isCoveredScan: Bool {
         FaceLook.look(ofName: name)?.coversMouth == true
             || samples.count { $0.isCovered == true } * 2 > samples.count

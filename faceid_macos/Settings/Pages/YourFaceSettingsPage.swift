@@ -358,6 +358,13 @@ private struct IdentityCard: View {
                     .opacity(canStartFlow ? 1 : 0.4)
                 }
 
+                if identity.needsMaskRescan {
+                    Text(tr("Scan this one again: masks are now recognised much better, and it only takes a few seconds."))
+                        .font(.system(size: 11))
+                        .foregroundStyle(SettingsMetrics.qualityFairColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 if isStale {
                     Text(tr("Captured with a different recognition model — recapture before this face can unlock your Mac."))
                         .font(.system(size: 11))

@@ -205,7 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         updateStatusItemForPermissions()
     }
 
-    /// Plain mark normally; struck through while the session is locked (faceid_macos is off); a red dot (bottom right) while
+    /// Awake normally; asleep while the session is locked (faceid_macos is off); a red dot (bottom right) while
     /// Camera/Accessibility is missing. A missing permission also gets a tooltip and a menu row.
     private func updateStatusItemForPermissions() {
         guard let statusItem else { return }
@@ -249,103 +249,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         return missing.first == .camera ? tr("faceid_macos needs Camera access") : tr("faceid_macos needs Accessibility access")
     }
 
-    /// Custom mark, not an SF Symbol. A single-scale vector asset reports its design size with no scaling metadata, so left
-    /// unset it renders ~10x too large; sized to the standard menu bar glyph height, width following the asset's aspect ratio.
+    /// The app icon's mochi, in colour: awake while faceid_macos is on, asleep while it's off. Places adds an arrow and a
+    /// missing permission a red dot, both at the bottom right.
     private static func menuBarIcon(badge: MenuBarBadge) -> NSImage? {
-        guard let base = NSImage(named: "MenuBarIcon") else { return nil }
-        var size = base.size
-        if size.height > 0 {
-            let menuBarHeight: CGFloat = 16
-            size = NSSize(width: menuBarHeight * size.width / size.height, height: menuBarHeight)
-        }
-        switch badge {
-        case .none:
-            let icon = base.copy() as? NSImage ?? base
-            icon.size = size
-            icon.isTemplate = true // lets the menu bar tint it for light/dark/wallpaper
-            return icon
-        case .off:
-            return crossedOutIcon(base: base, size: size)
-        case .trustedPlace:
-            return placesIcon(base: base, size: size, symbol: "location.fill")
-        case .awayFromTrustedPlace:
-            return placesIcon(base: base, size: size, symbol: "location.slash.fill")
-        case .error:
-            break
-        }
-        // A badge needs colour, which a template image can't carry, so draw the mark ourselves. The handler re-runs on each
-        // draw, so `labelColor` still follows the current menu bar appearance.
-        let canvas = NSSize(width: size.width + 3, height: size.height)
-        let icon = NSImage(size: canvas, flipped: false) { rect in
-            let glyphRect = NSRect(x: 0, y: 0, width: size.width, height: size.height)
-            base.draw(in: glyphRect)
-            NSColor.labelColor.set()
-            glyphRect.fill(using: .sourceAtop)
+        guard let mochi = NSImage(named: badge == .off ? "MenuMochiAsleep" : "MenuMochi") else { return nil }
+        let side: CGFloat = 19
+        let isBadged = badge != .none && badge != .off
+        // The handler re-runs on each draw, so `labelColor` follows the menu bar's current appearance.
+        let icon = NSImage(size: NSSize(width: side + (isBadged ? 4 : 0), height: side), flipped: false) { rect in
+            mochi.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+            guard isBadged else { return true }
 
-            let dot: CGFloat = 7
-            let dotRect = NSRect(x: rect.maxX - dot, y: rect.minY, width: dot, height: dot) // bottom right
-            NSColor.systemRed.setFill()
-            NSBezierPath(ovalIn: dotRect).fill()
-            return true
-        }
-        icon.isTemplate = false
-        return icon
-    }
-
-    /// The mark with a slash through it, like an SF Symbol `.slash` variant: a gap is knocked out along the slash so the
-    /// line reads cleanly against the filled mark. Monochrome, so it stays a template and follows the menu bar's tint.
-    private static func crossedOutIcon(base: NSImage, size: NSSize) -> NSImage {
-        let icon = NSImage(size: size, flipped: false) { rect in
-            base.draw(in: rect)
-            let slash = NSBezierPath()
-            slash.move(to: NSPoint(x: rect.minX + 1.5, y: rect.maxY - 0.5))
-            slash.line(to: NSPoint(x: rect.maxX - 1.5, y: rect.minY + 0.5))
-            slash.lineCapStyle = .round
+            let badgeSide: CGFloat = badge == .error ? 7 : 10
+            let badgeRect = NSRect(x: rect.maxX - badgeSide, y: rect.minY, width: badgeSide, height: badgeSide)
+            // Knock a ring out of the mochi so the badge reads as its own shape.
             NSGraphicsContext.current?.compositingOperation = .destinationOut
-            NSColor.black.setStroke()
-            slash.lineWidth = 3.6
-            slash.stroke()
-            NSGraphicsContext.current?.compositingOperation = .sourceOver
-            slash.lineWidth = 1.4
-            slash.stroke()
-            return true
-        }
-        icon.isTemplate = true
-        return icon
-    }
-
-    /// The Places tab's arrow (or crossed-out arrow) in the bottom-right corner. Monochrome, so unlike the error dot it stays
-    /// a template image and follows the menu bar's tint.
-    private static func placesIcon(base: NSImage, size: NSSize, symbol: String) -> NSImage {
-        let canvas = NSSize(width: size.width + 3, height: size.height)
-        let icon = NSImage(size: canvas, flipped: false) { rect in
-            base.draw(in: NSRect(x: 0, y: 0, width: size.width, height: size.height))
-
-            let badgeSide: CGFloat = 10
-            // Nudged in from the right edge so the badge sits a touch closer to the mark.
-            let badgeRect = NSRect(x: rect.maxX - badgeSide, y: rect.minY - 1.5, width: badgeSide, height: badgeSide)
-            // Knock a ring out of the logo so the arrow reads as its own shape rather than merging into the mark.
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
-            NSColor.black.setFill()
             NSBezierPath(ovalIn: badgeRect.insetBy(dx: -1, dy: -1)).fill()
             NSGraphicsContext.current?.compositingOperation = .sourceOver
 
+            guard badge != .error else {
+                NSColor.systemRed.setFill()
+                NSBezierPath(ovalIn: badgeRect).fill()
+                return true
+            }
+            let symbol = badge == .trustedPlace ? "location.fill" : "location.slash.fill"
             let config = NSImage.SymbolConfiguration(pointSize: badgeSide, weight: .bold)
-            if let arrow = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
-                .withSymbolConfiguration(config) {
-                // Aspect-fit inside the badge square.
-                let scale = min(badgeRect.width / arrow.size.width, badgeRect.height / arrow.size.height)
-                let arrowSize = NSSize(width: arrow.size.width * scale, height: arrow.size.height * scale)
+                .applying(.init(paletteColors: [.labelColor]))
+            if let arrow = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config) {
+                let scale = min(badgeSide / arrow.size.width, badgeSide / arrow.size.height)
+                let size = NSSize(width: arrow.size.width * scale, height: arrow.size.height * scale)
                 arrow.draw(in: NSRect(
-                    x: badgeRect.midX - arrowSize.width / 2,
-                    y: badgeRect.midY - arrowSize.height / 2,
-                    width: arrowSize.width,
-                    height: arrowSize.height
+                    x: badgeRect.midX - size.width / 2, y: badgeRect.midY - size.height / 2, width: size.width, height: size.height
                 ))
             }
             return true
         }
-        icon.isTemplate = true
+        icon.isTemplate = false
         return icon
     }
 
@@ -609,12 +548,12 @@ private final class StatusTilesView: NSView {
     func update(session: SessionState, places: PlacesTile?) {
         switch session {
         case .on:
-            sessionTile.configure(image: Self.faceIDMacOSIcon(crossedOut: false), tint: .labelColor, title: tr("faceid_macos is on"))
+            sessionTile.configure(image: Self.mochi(isAsleep: false), tint: .labelColor, title: tr("faceid_macos is on"))
         case .paused:
-            // On, but Places is holding it back here — the mark stays, dimmed.
-            sessionTile.configure(image: Self.faceIDMacOSIcon(crossedOut: false), tint: .secondaryLabelColor, title: tr("faceid_macos paused"))
+            // On, but Places is holding it back here.
+            sessionTile.configure(image: Self.mochi(isAsleep: false), tint: .secondaryLabelColor, title: tr("faceid_macos paused"))
         case .off:
-            sessionTile.configure(image: Self.faceIDMacOSIcon(crossedOut: true), tint: .secondaryLabelColor, title: tr("faceid_macos is off"))
+            sessionTile.configure(image: Self.mochi(isAsleep: true), tint: .secondaryLabelColor, title: tr("faceid_macos is off"))
         }
         let status = session == .off ? tr("faceid_macos is off") : (session == .paused ? tr("faceid_macos paused") : tr("faceid_macos is on"))
         sessionTile.setAccessibilityLabel(status + ". " + (session == .off ? tr("Turn on") : tr("Turn Off")))
@@ -649,30 +588,11 @@ private final class StatusTilesView: NSView {
         }
     }
 
-    /// The menu bar mark (`MenuBarIcon`) as a template, optionally struck through like an SF Symbol `.slash` variant: a gap
-    /// is knocked out along the slash so the line reads cleanly against the filled mark.
-    private static func faceIDMacOSIcon(crossedOut: Bool) -> NSImage? {
-        guard let base = NSImage(named: "MenuBarIcon") else { return nil }
-        let height: CGFloat = 20
-        let size = NSSize(width: height * base.size.width / max(base.size.height, 1), height: height)
-        let icon = NSImage(size: size, flipped: false) { rect in
-            base.draw(in: rect)
-            guard crossedOut else { return true }
-            let slash = NSBezierPath()
-            slash.move(to: NSPoint(x: rect.minX + 2, y: rect.maxY - 1))
-            slash.line(to: NSPoint(x: rect.maxX - 2, y: rect.minY + 1))
-            slash.lineCapStyle = .round
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
-            NSColor.black.setStroke()
-            slash.lineWidth = 4.5
-            slash.stroke()
-            NSGraphicsContext.current?.compositingOperation = .sourceOver
-            slash.lineWidth = 1.7
-            slash.stroke()
-            return true
-        }
-        icon.isTemplate = true
-        return icon
+    /// The menu bar's mochi, larger.
+    private static func mochi(isAsleep: Bool) -> NSImage? {
+        let image = NSImage(named: isAsleep ? "MenuMochiAsleep" : "MenuMochi")?.copy() as? NSImage
+        image?.size = NSSize(width: 24, height: 24)
+        return image
     }
 }
 

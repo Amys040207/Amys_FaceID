@@ -95,6 +95,7 @@ nonisolated struct EnrollmentCapture: Sendable {
         let pitch: Float
         /// Whether a mask was worn.
         var isCovered = false
+        var isEyeAligned = false
     }
 
     // MARK: - Tuning
@@ -126,8 +127,11 @@ nonisolated struct EnrollmentCapture: Sendable {
     private static let centerMaxSpeed: Float = 0.8
     private static let sectorMaxSpeed: Float = 1.6
     /// Permissive floor for Vision's capture-quality score.
-    /// Lowered for a covered face, which Vision always scores worse.
-    var qualityFloor: Float = 0.2
+    private static let qualityFloor: Float = 0.2
+    /// Vision always scores a face in a mask lower.
+    private static let maskedQualityFloor: Float = 0.05
+    /// Between two samples of a masked face, long enough for the head to move a little.
+    private static let maskedSpacing: Duration = .milliseconds(300)
     /// Every sample after center must be at least this similar to it. Rejects junk frames or
     /// someone else leaning into view.
     private static let minimumConsistency: Float = 0.4
@@ -146,6 +150,10 @@ nonisolated struct EnrollmentCapture: Sendable {
 
     // MARK: - State
 
+    /// With a mask on there is no circle to roll: Vision reads the head as looking down by some 15–20° and only guesses at
+    /// turns. The ring fills by itself while the person looks at the camera.
+    let isMasked: Bool
+
     private(set) var samples: [EnrollmentPose: [Sample]] = [:]
     /// Averaged from the center samples; `nil` until center is captured.
     private(set) var neutral: (yaw: Float, pitch: Float)?
@@ -160,7 +168,8 @@ nonisolated struct EnrollmentCapture: Sendable {
     /// there, so someone with a small range of motion only waits for it once.
     private var baseRelaxation: Float = 1
 
-    init(startingAt now: Instant = .now) {
+    init(isMasked: Bool = false, startingAt now: Instant = .now) {
+        self.isMasked = isMasked
         lastProgressAt = now
     }
 
@@ -219,7 +228,8 @@ nonisolated struct EnrollmentCapture: Sendable {
     /// Which pose the current frame would help, or `nil` if it isn't worth running the
     /// (comparatively slow) embedder on.
     func wantedPose(quality: Float?, at now: Instant) -> EnrollmentPose? {
-        guard let yaw, let pitch, let speed, !isTooFarTurned, quality.map({ $0 >= qualityFloor }) ?? true else {
+        if isMasked { return wantedMaskedPose(quality: quality, at: now) }
+        guard let yaw, let pitch, let speed, !isTooFarTurned, quality.map({ $0 >= Self.qualityFloor }) ?? true else {
             return nil
         }
         let pose: EnrollmentPose
@@ -237,6 +247,13 @@ nonisolated struct EnrollmentCapture: Sendable {
         let limit = pose == .center ? Self.centerSamples : Self.samplesPerSector
         if existing.count >= limit, (quality ?? 0) <= (existing.compactMap(\.quality).min() ?? 0) { return nil }
         return pose
+    }
+
+    /// Center first, then one sample per sector around the ring.
+    private func wantedMaskedPose(quality: Float?, at now: Instant) -> EnrollmentPose? {
+        guard let speed, speed <= Self.sectorMaxSpeed, !isTooFarTurned, (quality ?? 1) >= Self.maskedQualityFloor else { return nil }
+        if let last = lastSampleAt.values.max(), now - last < Self.maskedSpacing { return nil }
+        return neutral == nil ? .center : EnrollmentPose.directional.first { !hasSample($0) }
     }
 
     /// Adds a sample, or swaps out the pose's worst one once it has enough.
@@ -276,7 +293,7 @@ nonisolated struct EnrollmentCapture: Sendable {
     /// Head turn away from neutral in the ring's frame (x right, y up), scaled so length 1 is
     /// exactly the distance a sector needs. `nil` before center has set neutral.
     func turn(at now: Instant) -> SIMD2<Float>? {
-        guard let neutral, let yaw, let pitch else { return nil }
+        guard !isMasked, let neutral, let yaw, let pitch else { return nil }
         let relax = relaxation(at: now)
         // Vision inverts both axes vs. the screen: +yaw turns left, +pitch looks down.
         let pitchDelta = pitch - neutral.pitch
@@ -286,13 +303,14 @@ nonisolated struct EnrollmentCapture: Sendable {
 
     var isTooFarTurned: Bool {
         guard let yaw, let pitch else { return false }
+        if isMasked { return abs(yaw) >= Self.yawOuterCap }
         return abs(yaw) >= Self.yawOuterCap || pitch <= -Self.pitchUpCap || pitch >= Self.pitchDownCap
     }
 
     /// The sector to ask for by name once progress has stalled: the uncovered one closest to
     /// where the head already points, so the hint is always the smallest next move.
     func stalledPose(at now: Instant) -> EnrollmentPose? {
-        guard neutral != nil, now - lastProgressAt > Self.relaxStart else { return nil }
+        guard !isMasked, neutral != nil, now - lastProgressAt > Self.relaxStart else { return nil }
         let covered = coveredPoses
         let missing = EnrollmentPose.directional.filter { !covered.contains($0) }
         guard let turn = turn(at: now) else { return missing.first }

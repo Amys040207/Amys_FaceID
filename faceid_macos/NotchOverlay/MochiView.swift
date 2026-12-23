@@ -40,7 +40,7 @@ struct MochiView: View {
     @State private var shakes = 0
 
     /// The face is drawn in a space this wide and scaled to fit.
-    private var canvas: CGFloat { showsFrame ? 150 : 108 }
+    private var canvas: CGFloat { showsFrame ? 150 : 120 }
 
     private var look: CGPoint {
         switch media {
@@ -115,6 +115,7 @@ struct MochiView: View {
                 MochiSparkles(isShown: media == .success)
             }
             head
+                .offset(y: Self.sproutRoom)
                 .keyframeAnimator(initialValue: Hop(), trigger: hops) { view, hop in
                     view.scaleEffect(x: hop.width, y: hop.height, anchor: .bottom).offset(y: hop.rise)
                 } keyframes: { _ in
@@ -152,6 +153,7 @@ struct MochiView: View {
 
     private var head: some View {
         ZStack {
+            sprout.offset(y: -56)
             MochiBody()
                 .fill(LinearGradient(colors: [.white, Color(red: 0.90, green: 0.92, blue: 1)], startPoint: .center, endPoint: .bottom))
                 .frame(width: 100, height: 96)
@@ -159,6 +161,25 @@ struct MochiView: View {
             features.offset(x: look.x * 8, y: look.y * 6)
         }
         .rotationEffect(.degrees(media == .idle ? look.x * 3 : 0))
+    }
+
+    /// Two leaves that lean the other way as the head turns.
+    private var sprout: some View {
+        ZStack(alignment: .bottom) {
+            Capsule().fill(Self.stem).frame(width: 3.6, height: 12)
+            HStack(spacing: 0) {
+                leaf.scaleEffect(x: -1)
+                leaf
+            }
+            .offset(y: -7)
+        }
+        .rotationEffect(.degrees(media == .failure ? 14 : -look.x * 10), anchor: .bottom)
+    }
+
+    private var leaf: some View {
+        UnevenRoundedRectangle(topLeadingRadius: 12, bottomLeadingRadius: 1, bottomTrailingRadius: 12, topTrailingRadius: 2)
+            .fill(Self.leafGreen)
+            .frame(width: 18, height: 12)
     }
 
     private var features: some View {
@@ -270,6 +291,10 @@ struct MochiView: View {
         }
     }
 
+    /// How far the head sits below the middle, making room for the sprout.
+    private static let sproutRoom: CGFloat = 8
+    private static let leafGreen = Color(red: 0.36, green: 0.83, blue: 0.54)
+    private static let stem = Color(red: 0.24, green: 0.68, blue: 0.42)
     private static let ink = Color(red: 0.153, green: 0.188, blue: 0.420)
     private static let pink = Color(red: 1, green: 0.616, blue: 0.722)
     private static let tongue = Color(red: 1, green: 0.45, blue: 0.55)

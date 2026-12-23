@@ -18,8 +18,12 @@ nonisolated enum CoveredFace {
     /// Drawing a mask over a face that already wears one barely changes its embedding; on a bare face it changes a lot.
     private static let coveredSimilarity: Float = 0.7
 
-    static func threshold(forMatchThreshold matchThreshold: Float) -> Float {
-        baseThreshold + max(0, matchThreshold - defaultMatchThreshold)
+    /// The same, against a scan that was itself made with a mask on. Higher, since the mask makes everyone more alike: of
+    /// 8,468 pairs of masked strangers the closest reached 0.43.
+    private static let baseScanThreshold: Float = 0.5
+
+    static func threshold(forMatchThreshold matchThreshold: Float, maskedScan: Bool = false) -> Float {
+        (maskedScan ? baseScanThreshold : baseThreshold) + max(0, matchThreshold - defaultMatchThreshold)
     }
 
     /// Embedding of a masked face lined up by its eyes, or `nil` if no mask is worn or the eyes weren't placed reliably.

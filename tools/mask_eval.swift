@@ -6,7 +6,7 @@
 //  Uses MFR2 (real masks, github.com/aqeelanwar/MaskTheFace) and LFW, neither of which is included here. Run from a
 //  folder that holds a compiled ArcFace.mlmodelc:
 //
-//      swiftc -O -parse-as-library -o mask_eval faceid_macos/{FaceEmbedder,ArcFaceEmbedder,FaceAligner,FaceDetector,CoveredFace}.swift \
+//      swiftc -O -parse-as-library -o mask_eval faceid_macos/{Localization,FaceEmbedder,ArcFaceEmbedder,FaceAligner,FaceDetector,CoveredFace}.swift \
 //        faceid_macos/Liveness/LandmarkGeometry.swift tools/mask_eval.swift
 //      ./mask_eval path/to/mfr2 path/to/lfw_funneled
 //

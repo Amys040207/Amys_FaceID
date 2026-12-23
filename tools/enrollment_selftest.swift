@@ -39,11 +39,11 @@ func circle(radius: Double, lap: Double) -> Movement {
 }
 
 /// - Returns: seconds until complete, or `nil` if it never finished.
-func run(_ move: Movement, fps: Double = 15, dropEvery: Int = 0, embedding: (Double) -> [Float] = { _ in [1, 0, 0] },
+func run(_ move: Movement, isMasked: Bool = false, fps: Double = 15, dropEvery: Int = 0, embedding: (Double) -> [Float] = { _ in [1, 0, 0] },
          limit: Double = 30, seed: UInt64) -> (time: Double?, capture: EnrollmentCapture) {
     var random = SeededRandom(state: seed)
     let start = ContinuousClock.now
-    var capture = EnrollmentCapture(startingAt: start)
+    var capture = EnrollmentCapture(isMasked: isMasked, startingAt: start)
     var frame = 0
     while Double(frame) / fps < limit {
         let t = Double(frame) / fps
@@ -101,6 +101,12 @@ func run(_ move: Movement, fps: Double = 15, dropEvery: Int = 0, embedding: (Dou
         let swapped = run(circle(radius: 0.32, lap: 4), embedding: { $0 < 1.5 ? [1, 0, 0] : [0, 1, 0] }, seed: 1)
         check("a different person partway through is rejected", swapped.time == nil,
               "\(swapped.capture.coveredPoses.count) sectors")
+
+        // How Vision reads a masked face held still: looking down by about 24°.
+        let masked = run({ _ in (0.15, 0.42) }, isMasked: true, seed: 1)
+        check("a masked face only has to look at the camera", (masked.time ?? 99) <= 6, label(masked.time))
+        let maskedSwap = run({ _ in (0.15, 0.42) }, isMasked: true, embedding: { $0 < 1.5 ? [1, 0, 0] : [0, 1, 0] }, seed: 1)
+        check("a different masked person partway through is rejected", maskedSwap.time == nil)
 
         let done = run(circle(radius: 0.32, lap: 4), seed: 3).capture
         check("center anchors the template", done.samples[.center]?.count == EnrollmentCapture.centerSamples,
