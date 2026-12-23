@@ -92,7 +92,7 @@ In Xcode, pick your team under **Signing & Capabilities**, then press **⌘R**.
 
 </details>
 
-macOS blocks the download at first because Apple hasn't notarized it (that takes a paid account). After an update, macOS may ask for the Camera and Accessibility permissions again.
+macOS blocks the download at first because Apple hasn't notarized it (that takes a paid account). The app tells you when there's a new version, and one click on **Install Update** does the rest. From 1.5.1 or earlier, download it by hand one more time; macOS will ask for the Camera and Accessibility permissions again that once. Builds you make yourself don't update.
 
 ## Under the hood
 

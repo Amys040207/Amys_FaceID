@@ -2,23 +2,24 @@
 //  UpdaterController.swift
 //  Amys_FaceID
 //
-//  Thin wrapper around Sparkle's `SPUStandardUpdaterController`.
+//  Thin wrapper around Sparkle's `SPUUpdater`: the app says when there's a new version, and one click does the rest.
 //  Split into two types because Sparkle's `@objc` delegate protocols need an `NSObject` conformer, which doesn't mix with
 //  `@Observable`: `UpdaterController` is what the app touches; `UpdatePresentationDelegate` only relays Sparkle's show/hide callbacks.
 //
 
 import AppKit
 import Observation
+import os
 import Sparkle
 
 @Observable
 @MainActor
 final class UpdaterController {
-    /// False until this app has its own appcast (`SUFeedURL` + `SUPublicEDKey` in Info.plist). Sparkle alerts on launch when started
-    /// without a feed, so the updater stays off and the About page hides its rows.
+    /// Only the downloadable build has a feed: tools/build_release.sh adds it. Replacing a build signed in Xcode with that one would
+    /// lose its Keychain items, so there the updater stays off and the About page hides its rows.
     static let isConfigured = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil
 
-    private let controller: SPUStandardUpdaterController
+    private let updater: SPUUpdater
     private let presentationDelegate = UpdatePresentationDelegate()
 
     /// Mirrors `SPUUpdater.canCheckForUpdates` (KVO-only on Sparkle's side, hence the manual observation below).
@@ -28,25 +29,24 @@ final class UpdaterController {
     /// Forwards straight to Sparkle rather than keeping a second stored copy — Sparkle already persists this itself under the
     /// same `UserDefaults` suite `AmysFaceIDSettings` uses.
     var automaticallyChecksForUpdates: Bool {
-        get { controller.updater.automaticallyChecksForUpdates }
-        set { controller.updater.automaticallyChecksForUpdates = newValue }
+        get { updater.automaticallyChecksForUpdates }
+        set { updater.automaticallyChecksForUpdates = newValue }
     }
 
     /// True while Sparkle is showing anything, so `AppDelegate.windowWillClose` doesn't drop the Dock icon to `.accessory` mid-update.
     var isPresentingUpdateUI: Bool { presentationDelegate.isPresentingUpdateUI }
 
     init() {
-        // `startingUpdater: false` — `start()` is called explicitly from `AppDelegate.applicationDidFinishLaunching` instead,
+        // Not started here: `start()` is called explicitly from `AppDelegate.applicationDidFinishLaunching` instead,
         // matching how the rest of `AppEnvironment`'s controllers are wired.
-        controller = SPUStandardUpdaterController(
-            startingUpdater: false,
-            updaterDelegate: nil,
-            userDriverDelegate: presentationDelegate
+        updater = SPUUpdater(
+            hostBundle: .main, applicationBundle: .main,
+            userDriver: OneClickUserDriver(hostBundle: .main, delegate: presentationDelegate), delegate: nil
         )
 
         // Bridges KVO (not Observation-compatible) to the `@Observable` stored property SwiftUI tracks. Hopped through
         // `Task { @MainActor in }` since the KVO closure itself carries no actor isolation the compiler can see.
-        canCheckForUpdatesObservation = controller.updater.observe(
+        canCheckForUpdatesObservation = updater.observe(
             \.canCheckForUpdates, options: [.initial, .new]
         ) { updater, _ in
             // `[weak self]` captured on the Task's closure, not the outer KVO one — Swift 6 flags the latter as unsafe.
@@ -57,16 +57,35 @@ final class UpdaterController {
         }
     }
 
-    /// Safe to call even with a placeholder `SUPublicEDKey` — `SPUStandardUpdaterController` logs and alerts on a misconfigured
-    /// Sparkle setup itself rather than throwing.
     func start() {
         guard Self.isConfigured else { return }
-        controller.startUpdater()
+        do {
+            try updater.start()
+        } catch {
+            Logger(subsystem: "com.amys040207.faceid-macos", category: "updater")
+                .error("Couldn't start: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// User-initiated "Check for Updates" — shows Sparkle's standard progress UI.
     func checkForUpdates() {
-        controller.checkForUpdates(nil)
+        updater.checkForUpdates()
+    }
+}
+
+private final class OneClickUserDriver: SPUStandardUserDriver {
+    /// "Install Update" was already the answer: no second question once the download is there.
+    override func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        reply(.install)
+    }
+
+    /// Without a Dock icon, Sparkle leaves the news behind the other windows. Bring it up, without taking the keyboard.
+    override func showUpdateFound(
+        with appcastItem: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void
+    ) {
+        super.showUpdateFound(with: appcastItem, state: state, reply: reply)
+        guard !state.userInitiated else { return }
+        NSApp.windows.first { $0.windowController.map { NSStringFromClass(type(of: $0)) } == "SUUpdateAlert" }?.orderFrontRegardless()
     }
 }
 
@@ -85,7 +104,8 @@ private final class UpdatePresentationDelegate: NSObject, SPUStandardUserDriverD
     func standardUserDriverWillHandleShowingUpdate(
         _ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState
     ) {
-        beginPresenting()
+        // One found in the background mustn't interrupt whatever is being typed.
+        if state.userInitiated { beginPresenting() } else { isPresentingUpdateUI = true }
     }
 
     /// Fires for every way an update session can end (dismissed, skipped, errored, installed) — the one place to clear the flag.

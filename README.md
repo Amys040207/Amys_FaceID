@@ -131,7 +131,7 @@ Bạn xoá được tất cả bất cứ lúc nào trong Cài đặt.
 
 **Sao macOS chặn app?** Vì app chưa được Apple xác nhận (cần tài khoản trả phí). Bấm **Vẫn mở** một lần là xong.
 
-**Cập nhật bản mới thế nào?** Tải bản mới rồi kéo đè lên. macOS có thể hỏi lại quyền Camera và Trợ năng.
+**Cập nhật bản mới thế nào?** App tự báo khi có bản mới, bấm **Cài đặt cập nhật** là nó tự tải, tự cài rồi mở lại. Muốn xem ngay thì vào Cài đặt → Giới thiệu. Đang dùng bản 1.5.1 trở về trước thì tải tay thêm một lần, macOS sẽ hỏi lại quyền Camera và Trợ năng lần đó. Bản tự build không tự cập nhật.
 
 **Hay trượt khi đeo khẩu trang?** Vào Cài đặt → Khuôn mặt, đeo khẩu trang rồi quét thêm. Chỉ cần nhìn camera vài giây, không phải xoay đầu.
 
