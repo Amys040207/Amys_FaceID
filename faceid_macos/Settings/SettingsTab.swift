@@ -15,6 +15,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
     case camera
     case recognition
     case places
+    case visitors
     case about
     case debugFaceLab
 
@@ -22,13 +23,14 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .general: return "General"
-        case .yourFace: return "Face"
-        case .password: return "Password"
-        case .camera: return "Camera"
-        case .recognition: return "Recognition"
-        case .places: return "Places"
-        case .about: return "About"
+        case .general: return tr("General")
+        case .yourFace: return tr("Face")
+        case .password: return tr("Password")
+        case .camera: return tr("Camera")
+        case .recognition: return tr("Recognition")
+        case .places: return tr("Places")
+        case .visitors: return tr("Visitors")
+        case .about: return tr("About")
         case .debugFaceLab: return "Face Lab"
         }
     }
@@ -43,6 +45,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
         case .camera: return .system("video.fill")
         case .recognition: return .system("sparkle")
         case .places: return .system("location.fill")
+        case .visitors: return .system("person.fill.questionmark")
         case .about: return .system("info.circle.fill")
         case .debugFaceLab: return .system("flask")
         }
@@ -57,6 +60,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
         case .camera: return Color(nsColor: .systemPurple)
         case .recognition: return Color(nsColor: .systemOrange)
         case .places: return Color(nsColor: .systemTeal)
+        case .visitors: return Color(nsColor: .systemPink)
         }
     }
 

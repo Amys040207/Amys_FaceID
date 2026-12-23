@@ -67,8 +67,8 @@ struct PasswordSettingsPage: View {
     private var noPasswordState: some View {
         SettingsEmptyStateView(
             icon: "lock.fill",
-            message: "Set up a password",
-            buttonTitle: "Set password",
+            message: tr("Set up a password"),
+            buttonTitle: tr("Set password"),
             caption: statusMessage,
             action: { OnboardingController.startPasswordOnly() }
         )
@@ -85,7 +85,7 @@ struct PasswordSettingsPage: View {
     private var unlockedState: some View {
         VStack(alignment: .leading, spacing: SettingsMetrics.rowSpacing) {
             SettingsGroup {
-                SettingsRowContent(title: "Password encrypted", icon: "lock.shield.fill") {
+                SettingsRowContent(title: tr("Password encrypted"), icon: "lock.shield.fill") {
                     Image(systemName: "lock.fill")
                         .font(.system(size: 12))
                         .foregroundStyle(SettingsMetrics.textSecondary)
@@ -94,7 +94,7 @@ struct PasswordSettingsPage: View {
                 SettingsGroupDivider()
 
                 SettingsSteppedSliderRowContent(
-                    title: "Turn off when idle",
+                    title: tr("Turn off when idle"),
                     icon: "moon.zzz.fill",
                     valueLabel: settings.autoLockInterval.title,
                     index: Binding(
@@ -106,25 +106,25 @@ struct PasswordSettingsPage: View {
 
                 SettingsGroupDivider()
 
-                SettingsRowContent(title: "Change password", icon: "key.fill") {
-                    SettingsPrimaryButton(title: "Change", compact: true) {
+                SettingsRowContent(title: tr("Change password"), icon: "key.fill") {
+                    SettingsPrimaryButton(title: tr("Change"), compact: true) {
                         OnboardingController.startPasswordOnly()
                     }
                 }
 
                 SettingsGroupDivider()
 
-                SettingsRowContent(title: "Remove password", icon: "trash.fill") {
-                    HoldToConfirmButton(title: "Remove", action: removePassword)
+                SettingsRowContent(title: tr("Remove password"), icon: "trash.fill") {
+                    HoldToConfirmButton(title: tr("Remove"), action: removePassword)
                 }
             }
 
             SettingsGroup {
-                SettingsRowContent(title: "Use face for system password dialogs", icon: "faceid") {
+                SettingsRowContent(title: tr("Use face for system password dialogs"), icon: "faceid") {
                     FaceIDMacOSToggle(isOn: $settings.fillsSystemPrompts)
                 }
             }
-            SettingsCaption(text: "When macOS asks for your Mac password, a “Use Face” button appears under the dialog. Click it, then look at the camera and blink. These dialogs can grant admin access, so only use it on requests you started.")
+            SettingsCaption(text: tr("When macOS asks for your Mac password, a “Use Face” button appears under the dialog. Click it, then look at the camera and blink. These dialogs can grant admin access, so only use it on requests you started."))
 
             if let statusMessage {
                 SettingsCaption(text: statusMessage)
@@ -153,11 +153,12 @@ struct PasswordSettingsPage: View {
     private func removePassword() {
         do {
             FaceEnrollmentStore.shared.deleteAll()
+            VisitorLog.shared.removeAll()
             try SecureCredentialManager.deletePassword()
             pocController.refreshCredentialStatus()
-            statusMessage = "Password and face enrollment removed."
+            statusMessage = tr("Password and face enrollment removed.")
         } catch {
-            statusMessage = "Couldn't remove: \(error.localizedDescription)"
+            statusMessage = tr("Couldn't remove: %@", error.localizedDescription)
         }
     }
 }

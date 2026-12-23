@@ -7,6 +7,7 @@
 //  standalone script against the real files:
 //
 //      swiftc -O -o /tmp/liveness_selftest \
+//        faceid_macos/Localization.swift \
 //        faceid_macos/Liveness/LandmarkGeometry.swift \
 //        faceid_macos/Liveness/GeometryLiveness.swift \
 //        faceid_macos/Liveness/GlareCue.swift \

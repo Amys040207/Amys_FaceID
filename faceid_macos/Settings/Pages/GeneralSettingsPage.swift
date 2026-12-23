@@ -83,7 +83,7 @@ struct GeneralSettingsPage: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
-                    SettingsActionButton(title: "Open Settings") {
+                    SettingsActionButton(title: tr("Open Settings")) {
                         permissionMonitor.grant(permission)
                     }
                 }
@@ -133,26 +133,26 @@ struct GeneralSettingsPage: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                SettingsSectionTitle(text: "Behaviour")
+                SettingsSectionTitle(text: tr("Behaviour"))
                 SettingsGroup {
-                    SettingsRowContent(title: "Retry on notch hover", icon: "cursorarrow.motionlines") {
+                    SettingsRowContent(title: tr("Retry on notch hover"), icon: "cursorarrow.motionlines") {
                         FaceIDMacOSToggle(isOn: $settings.retryOnHover)
                     }
                     SettingsGroupDivider()
-                    SettingsRowContent(title: "Auto retry once after failure", icon: "arrow.clockwise") {
+                    SettingsRowContent(title: tr("Auto retry once after failure"), icon: "arrow.clockwise") {
                         FaceIDMacOSToggle(isOn: $settings.autoRetryOnce)
                     }
                     SettingsGroupDivider()
-                    SettingsRowContent(title: "Haptic feedback", icon: "hand.tap.fill") {
+                    SettingsRowContent(title: tr("Haptic feedback"), icon: "hand.tap.fill") {
                         FaceIDMacOSToggle(isOn: $settings.hapticFeedbackEnabled)
                     }
                     SettingsGroupDivider()
-                    SettingsRowContent(title: "Play sound on unlock", icon: "speaker.wave.2.fill") {
+                    SettingsRowContent(title: tr("Play sound on unlock"), icon: "speaker.wave.2.fill") {
                         FaceIDMacOSToggle(isOn: $settings.playUnlockSound)
                     }
                     SettingsGroupDivider()
                     SettingsSteppedSliderRowContent(
-                        title: "Face detection duration",
+                        title: tr("Face detection duration"),
                         icon: "timer",
                         valueLabel: "\(settings.faceDetectionSeconds)s",
                         index: Binding(
@@ -165,9 +165,35 @@ struct GeneralSettingsPage: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                SettingsSectionTitle(text: "Animation")
+                SettingsSectionTitle(text: tr("When you leave"))
                 SettingsGroup {
-                    SettingsRowContent(title: "Show animation", icon: "sparkles") {
+                    SettingsRowContent(
+                        title: tr("Lock when I'm away"),
+                        icon: "figure.walk.departure",
+                        subtitle: tr("After a while without mouse or keyboard use, checks the camera and locks if you're not there. The camera light turns on briefly each time.")
+                    ) {
+                        FaceIDMacOSToggle(isOn: $settings.locksWhenAway)
+                    }
+                    SettingsGroupDivider()
+                    SettingsSteppedSliderRowContent(
+                        title: tr("Check after"),
+                        icon: "hourglass",
+                        valueLabel: tr("%@ min", "\(settings.awayMinutes)"),
+                        index: Binding(
+                            get: { Double(FaceIDMacOSSettings.awayMinuteChoices.firstIndex(of: settings.awayMinutes) ?? 1) },
+                            set: { settings.awayMinutes = FaceIDMacOSSettings.awayMinuteChoices[Int($0.rounded())] }
+                        ),
+                        stopCount: FaceIDMacOSSettings.awayMinuteChoices.count
+                    )
+                    .disabled(!settings.locksWhenAway)
+                    .opacity(settings.locksWhenAway ? 1 : 0.4)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                SettingsSectionTitle(text: tr("Animation"))
+                SettingsGroup {
+                    SettingsRowContent(title: tr("Show animation"), icon: "sparkles") {
                         FaceIDMacOSToggle(isOn: $settings.showUnlockAnimation)
                     }
                     SettingsGroupDivider()
@@ -179,9 +205,17 @@ struct GeneralSettingsPage: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                SettingsSectionTitle(text: "App")
+                SettingsSectionTitle(text: tr("App"))
                 SettingsGroup {
-                    SettingsRowContent(title: "Launch at login", icon: "power") {
+                    SettingsRowContent(title: tr("Language"), icon: "globe") {
+                        SettingsMenuPickerPill(label: AppLanguage.current.name) {
+                            ForEach(AppLanguage.allCases) { language in
+                                Button(language.name) { AppLanguage.current = language }
+                            }
+                        }
+                    }
+                    SettingsGroupDivider()
+                    SettingsRowContent(title: tr("Launch at login"), icon: "power") {
                         FaceIDMacOSToggle(isOn: Binding(
                             get: { launchAtLoginEnabled },
                             set: { newValue in
@@ -197,7 +231,7 @@ struct GeneralSettingsPage: View {
                         ))
                     }
                     SettingsGroupDivider()
-                    SettingsRowContent(title: "Show in menu bar", icon: "menubar.rectangle") {
+                    SettingsRowContent(title: tr("Show in menu bar"), icon: "menubar.rectangle") {
                         FaceIDMacOSToggle(isOn: $settings.showsInMenuBar)
                     }
                 }
@@ -221,8 +255,8 @@ struct GeneralSettingsPage: View {
     /// Shown while "On space" is selected but Input Monitoring isn't granted.
     private func inputMonitoringNotice() -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            SettingsCaption(text: "“On space” reads the keyboard directly to see the space key on the lock screen, which needs Accessibility — the same permission faceid_macos uses to type your password. Switch faceid_macos on under Privacy & Security → Accessibility, then quit and reopen faceid_macos.")
-            Button("Open Accessibility settings") {
+            SettingsCaption(text: tr("“On space” reads the keyboard directly to see the space key on the lock screen, which needs Accessibility — the same permission faceid_macos uses to type your password. Switch faceid_macos on under Privacy & Security → Accessibility, then quit and reopen faceid_macos."))
+            Button(tr("Open Accessibility settings")) {
                 // Covers the rare install with no Accessibility grant at all.
                 SpaceKeyMonitor.requestInputMonitoringAccess()
                 openSystemSettings(pane: "Privacy_Accessibility")
@@ -242,9 +276,9 @@ struct GeneralSettingsPage: View {
     }
 
     private func displayPicker() -> some View {
-        SettingsRowContent(title: "Display on", icon: "display") {
+        SettingsRowContent(title: tr("Display on"), icon: "display") {
             SettingsMenuPickerPill(label: displayLabel) {
-                Button("Main display") {
+                Button(tr("Main display")) {
                     settings.preferredDisplayID = nil
                     settings.preferredDisplayName = nil
                 }
@@ -272,14 +306,14 @@ struct GeneralSettingsPage: View {
     }
 
     private var displayLabel: String {
-        guard let targetID = settings.preferredDisplayID else { return "Main display" }
+        guard let targetID = settings.preferredDisplayID else { return tr("Main display") }
         if let connected = screens.first(where: { $0.matches(storedDisplayID: targetID) }) {
             return connected.localizedName
         }
         // Picked, but not currently connected — say so rather than showing
         // a bare ID or falling back to another display's name.
-        guard let name = settings.preferredDisplayName else { return "Selected display (disconnected)" }
-        return "\(name) (disconnected)"
+        guard let name = settings.preferredDisplayName else { return tr("Selected display (disconnected)") }
+        return tr("%@ (disconnected)", name)
     }
 }
 
@@ -303,15 +337,15 @@ private struct FaceUnlockCard: View {
                 }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Face Unlock")
+                Text(tr("Face Unlock"))
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(SettingsMetrics.textPrimary)
-                Text(isOn ? "Look at your Mac to unlock it." : "Off. Your Mac asks for its password as usual.")
+                Text(isOn ? tr("Look at your Mac to unlock it.") : tr("Off. Your Mac asks for its password as usual."))
                     .font(.system(size: 12))
                     .foregroundStyle(SettingsMetrics.textSecondary)
             }
             Spacer(minLength: 8)
-            Toggle("Face Unlock", isOn: $isOn)
+            Toggle(tr("Face Unlock"), isOn: $isOn)
                 .toggleStyle(.switch)
                 .labelsHidden()
                 .tint(FaceIDMacOSTheme.accent)

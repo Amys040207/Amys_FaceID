@@ -111,7 +111,7 @@ struct SetupProgressDots: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Step \(index + 1) of \(count)")
+        .accessibilityLabel(tr("Step %@ of %@", "\(index + 1)", "\(count)"))
     }
 }
 
@@ -163,13 +163,14 @@ struct PermissionRow: View {
                     .font(.system(size: 18))
                     .foregroundStyle(FaceIDMacOSTheme.statusGranted)
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
-                    .accessibilityLabel("Granted")
+                    .accessibilityLabel(tr("Granted"))
             } else {
                 Button(action: grant) {
-                    Text("Grant")
+                    Text(tr("Grant"))
                         .font(FaceIDMacOSTheme.Font.grantLabel)
                         .foregroundStyle(FaceIDMacOSTheme.textPrimary)
-                        .frame(width: OnboardingMetrics.grantButtonSize.width, height: OnboardingMetrics.grantButtonSize.height)
+                        .padding(.horizontal, 12)
+                        .frame(minWidth: OnboardingMetrics.grantButtonSize.width, minHeight: OnboardingMetrics.grantButtonSize.height, maxHeight: OnboardingMetrics.grantButtonSize.height)
                 }
                 .buttonStyle(PillButtonStyle(isPrimary: true))
             }
@@ -196,7 +197,7 @@ struct CameraSelectionPill: View {
     var body: some View {
         HStack {
             Menu {
-                Button("System default") { onSelect(nil) }
+                Button(tr("System default")) { onSelect(nil) }
                 ForEach(devices) { device in
                     Button(device.name) { onSelect(device.id) }
                 }

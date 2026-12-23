@@ -105,8 +105,8 @@ struct SettingsPopupHost: View {
                 }
                 .buttonStyle(.plain)
                 .padding(12)
-                .help("Cancel")
-                .accessibilityLabel("Cancel")
+                .help(tr("Cancel"))
+                .accessibilityLabel(tr("Cancel"))
             }
             // Esc closes it from anywhere in the card (the name field included).
             .onExitCommand(perform: popup.dismiss)

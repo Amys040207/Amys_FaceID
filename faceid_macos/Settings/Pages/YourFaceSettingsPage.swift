@@ -76,7 +76,7 @@ struct YourFaceSettingsPage: View {
             store.reloadIfUnlocked()
         }
         .confirmationDialog(
-            "Delete this enrolled face?",
+            tr("Delete this enrolled face?"),
             isPresented: Binding(
                 get: { identityPendingDeletion != nil },
                 set: { if !$0 { identityPendingDeletion = nil } }
@@ -84,12 +84,12 @@ struct YourFaceSettingsPage: View {
             titleVisibility: .visible,
             presenting: identityPendingDeletion
         ) { identity in
-            Button("Delete", role: .destructive) { delete(identity) }
-            Button("Cancel", role: .cancel) { identityPendingDeletion = nil }
+            Button(tr("Delete"), role: .destructive) { delete(identity) }
+            Button(tr("Cancel"), role: .cancel) { identityPendingDeletion = nil }
         } message: { identity in
             Text(scannedLooks(of: identity)?.isEmpty == false
-                ? "\"\(identity.name)\" will stop being recognized, along with their glasses and mask scans, until you enroll them again."
-                : "\"\(identity.name)\" will stop being recognized until you enroll them again.")
+                ? tr("\"%@\" will stop being recognized, along with their glasses and mask scans, until you enroll them again.", identity.name)
+                : tr("\"%@\" will stop being recognized until you enroll them again.", identity.name))
         }
     }
 
@@ -110,14 +110,14 @@ struct YourFaceSettingsPage: View {
                 .font(.system(size: SettingsMetrics.emptyStateIconSize, weight: .regular))
                 .foregroundStyle(SettingsMetrics.qualityFairColor)
 
-            Text("Enrolled faces couldn't be read")
+            Text(tr("Enrolled faces couldn't be read"))
                 .font(SettingsMetrics.rowFont)
                 .foregroundStyle(SettingsMetrics.textSecondary)
 
-            SettingsCaption(text: store.loadFailure ?? "The stored data couldn't be decrypted with this session key.")
+            SettingsCaption(text: store.loadFailure ?? tr("The stored data couldn't be decrypted with this session key."))
                 .multilineTextAlignment(.center)
 
-            SettingsCaption(text: "Nothing has been deleted, and faceid_macos will not overwrite it — enrolling is blocked until this resolves. Quit and reopen faceid_macos to retry. If it keeps failing, the session key no longer matches this data: remove the stored password on the Password tab to clear both, then set up again.")
+            SettingsCaption(text: tr("Nothing has been deleted, and faceid_macos will not overwrite it — enrolling is blocked until this resolves. Quit and reopen faceid_macos to retry. If it keeps failing, the session key no longer matches this data: remove the stored password on the Password tab to clear both, then set up again."))
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: SettingsMetrics.emptyStateMinHeight)
@@ -128,8 +128,8 @@ struct YourFaceSettingsPage: View {
     private var notEnrolledState: some View {
         SettingsEmptyStateView(
             icon: "faceid",
-            message: "Face enrollment",
-            buttonTitle: "Set up Face Unlock",
+            message: tr("Face enrollment"),
+            buttonTitle: tr("Set up Face Unlock"),
             isButtonEnabled: !enrollmentFlowIsRunning,
             action: { OnboardingController.startEnrollmentOnly() }
         )
@@ -159,7 +159,7 @@ struct YourFaceSettingsPage: View {
             }
 
             if !store.identities.isEmpty && store.activeIdentities.isEmpty {
-                SettingsCaption(text: "No identities are enabled — face unlock won't recognize anyone until you switch one back on.")
+                SettingsCaption(text: tr("No identities are enabled — face unlock won't recognize anyone until you switch one back on."))
             }
 
             if let writeError {
@@ -174,7 +174,7 @@ struct YourFaceSettingsPage: View {
         SettingsGroup {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    Text("Face encrypted")
+                    Text(tr("Face encrypted"))
                         .font(SettingsMetrics.rowFont)
                         .foregroundStyle(SettingsMetrics.textPrimary)
                     Spacer(minLength: 8)
@@ -183,7 +183,7 @@ struct YourFaceSettingsPage: View {
                         .foregroundStyle(SettingsMetrics.textSecondary)
                 }
 
-                Text("Your Mac also tries to recognise you in glasses or a mask. If it often misses, scan yourself wearing them. Use + to add another person.")
+                Text(tr("Your Mac also tries to recognise you in glasses or a mask. If it often misses, scan yourself wearing them. Use + to add another person."))
                     .font(.system(size: 12))
                     .foregroundStyle(SettingsMetrics.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -196,7 +196,7 @@ struct YourFaceSettingsPage: View {
 
     private var identitiesHeader: some View {
         HStack(spacing: 0) {
-            SettingsSectionTitle(text: "Identities")
+            SettingsSectionTitle(text: tr("Identities"))
 
             Button {
                 OnboardingController.startAddIdentity()
@@ -210,7 +210,7 @@ struct YourFaceSettingsPage: View {
             .buttonStyle(.plain)
             .disabled(enrollmentFlowIsRunning)
             .opacity(enrollmentFlowIsRunning ? 0.4 : 1)
-            .help("Enroll another face")
+            .help(tr("Enroll another face"))
             .padding(.trailing, SettingsMetrics.sectionTitleHorizontalInset)
             .padding(.top, SettingsMetrics.sectionTitleVerticalPadding)
         }
@@ -258,7 +258,7 @@ struct YourFaceSettingsPage: View {
         Task {
             do {
                 try await Task.detached(priority: .userInitiated) {
-                    try await SecureCredentialManager.unlockSession(reason: "Authenticate to view your enrolled face")
+                    try await SecureCredentialManager.unlockSession(reason: tr("Authenticate to view your enrolled face"))
                 }.value
                 store.reloadIfUnlocked()
             } catch {
@@ -303,9 +303,9 @@ private struct IdentityCard: View {
     /// An enrollment saved before per-sample quality existed reports "not
     /// recorded" rather than a misleading 100%.
     private var qualityCaption: String {
-        if identity.samples.isEmpty { return "No samples captured" }
-        if ratedCount == 0 { return "Capture quality • not recorded" }
-        return "Capture quality • \(qualityPercentage)%"
+        if identity.samples.isEmpty { return tr("No samples captured") }
+        if ratedCount == 0 { return tr("Capture quality • not recorded") }
+        return tr("Capture quality • %@%", "\(qualityPercentage)")
     }
 
     var body: some View {
@@ -327,11 +327,11 @@ private struct IdentityCard: View {
                         QualityTickStrip(samples: identity.samples)
                         .padding(.leading, 2)
                         Spacer(minLength: 12)
-                        PillActionButton(title: "Recapture", action: recapture)
+                        PillActionButton(title: tr("Recapture"), action: recapture)
                             .disabled(!canStartFlow)
                             .opacity(canStartFlow ? 1 : 0.4)
                         PillIconButton(systemImage: "trash", action: delete)
-                            .help("Delete \(identity.name)")
+                            .help(tr("Delete %@", identity.name))
                     }
                 }
                 // Dimmed rather than hidden while switched off: the person
@@ -340,7 +340,7 @@ private struct IdentityCard: View {
 
                 if let scannedLooks {
                     HStack(spacing: 8) {
-                        Text("Also scan with")
+                        Text(tr("Also scan with"))
                             .font(.system(size: 12))
                             .foregroundStyle(SettingsMetrics.textSecondary)
                         Spacer(minLength: 8)
@@ -351,7 +351,7 @@ private struct IdentityCard: View {
                                 icons: isScanned ? ["checkmark"] : look.iconNames,
                                 action: { scanLook(look) }
                             )
-                            .help(isScanned ? "Scan again with it on" : "Put it on first, then click to scan")
+                            .help(isScanned ? tr("Scan again with it on") : tr("Put it on first, then click to scan"))
                         }
                     }
                     .disabled(!canStartFlow)
@@ -359,7 +359,7 @@ private struct IdentityCard: View {
                 }
 
                 if isStale {
-                    Text("Captured with a different recognition model — recapture before this face can unlock your Mac.")
+                    Text(tr("Captured with a different recognition model — recapture before this face can unlock your Mac."))
                         .font(.system(size: 11))
                         .foregroundStyle(SettingsMetrics.qualityFairColor)
                         .fixedSize(horizontal: false, vertical: true)
@@ -405,7 +405,7 @@ private struct QualityTickStrip: View {
         }
         .frame(width: stripWidth, height: SettingsMetrics.qualityTickHeight, alignment: .leading)
         .accessibilityElement()
-        .accessibilityLabel("Capture quality for \(samples.count) samples")
+        .accessibilityLabel(tr("Capture quality for %@ samples", "\(samples.count)"))
     }
 
     /// Fixed rather than flexible: this strip shares a row with a `Spacer`

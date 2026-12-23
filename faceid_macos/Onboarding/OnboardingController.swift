@@ -197,7 +197,7 @@ final class OnboardingController {
     /// `identities.first`: "redo" replaces it in place, or enrolls someone new.
     static func startEnrollmentOnly() {
         Task { @MainActor in
-            guard await unlockForEnrollment(reason: "Authenticate to re-enroll your face") else { return }
+            guard await unlockForEnrollment(reason: tr("Authenticate to re-enroll your face")) else { return }
             let store = FaceEnrollmentStore.shared
             store.reloadIfUnlocked()
             let existing = store.identities.first
@@ -212,7 +212,7 @@ final class OnboardingController {
     /// alongside whoever is already enrolled; name starts empty rather than `defaultName`.
     static func startAddIdentity() {
         Task { @MainActor in
-            guard await unlockForEnrollment(reason: "Authenticate to enroll another face") else { return }
+            guard await unlockForEnrollment(reason: tr("Authenticate to enroll another face")) else { return }
             FaceEnrollmentStore.shared.reloadIfUnlocked()
             present(target: .newIdentity, prefillName: "")
         }
@@ -222,7 +222,7 @@ final class OnboardingController {
     /// samples wholesale, keeping its id and enrollment date.
     static func startRecapture(of identity: FaceIdentity) {
         Task { @MainActor in
-            guard await unlockForEnrollment(reason: "Authenticate to re-enroll this face") else { return }
+            guard await unlockForEnrollment(reason: tr("Authenticate to re-enroll this face")) else { return }
             FaceEnrollmentStore.shared.reloadIfUnlocked()
             present(target: .replacing(identity.id), prefillName: identity.name, look: FaceLook.look(ofName: identity.name))
         }
@@ -231,7 +231,7 @@ final class OnboardingController {
     /// Entry point used by a face's "Also scan with" buttons in Settings. Scanning the same look again replaces it.
     static func startAddLook(_ look: FaceLook, for person: FaceIdentity) {
         Task { @MainActor in
-            guard await unlockForEnrollment(reason: "Authenticate to scan your face") else { return }
+            guard await unlockForEnrollment(reason: tr("Authenticate to scan your face")) else { return }
             let store = FaceEnrollmentStore.shared
             store.reloadIfUnlocked()
             let name = look.name(for: person.name)
@@ -314,7 +314,7 @@ final class OnboardingController {
     /// the user on the title.
     private let cameraRevealTimeout: Duration = .seconds(5)
     /// Shown alone at the start, then as the center instruction once the camera is up.
-    private var centerInstruction: String { scanningLook?.scanInstruction ?? "Position your face in the frame" }
+    private var centerInstruction: String { scanningLook?.scanInstruction ?? tr("Position your face in the frame") }
 
     // Enrollment distance — fixed, deliberately independent of the unlock "Detection
     // distance" setting so people can enroll from where they actually sit. Frames are
@@ -346,10 +346,10 @@ final class OnboardingController {
 
         var instruction: String {
             switch self {
-            case .turnRight: return "Turn your head a little to the right"
-            case .turnLeft: return "Turn your head a little to the left"
-            case .chinUp: return "Raise your chin a little"
-            case .chinDown: return "Lower your chin a little"
+            case .turnRight: return tr("Turn your head a little to the right")
+            case .turnLeft: return tr("Turn your head a little to the left")
+            case .chinUp: return tr("Raise your chin a little")
+            case .chinDown: return tr("Lower your chin a little")
             }
         }
     }
@@ -390,14 +390,14 @@ final class OnboardingController {
     /// Copy shown under the camera: pose guidance, a closer-up prompt, or the
     /// completion line.
     var enrollmentInstruction: String {
-        if enrollmentComplete { return "Face captured" }
+        if enrollmentComplete { return tr("Face captured") }
         guard cameraRevealed else { return centerInstruction }
-        if capture.isTooFarTurned { return "Ease back a little" }
-        if isTooFar { return "Bring your face closer" }
+        if capture.isTooFarTurned { return tr("Ease back a little") }
+        if isTooFar { return tr("Bring your face closer") }
         guard centerCaptured else {
             return centerCorrection?.instruction ?? centerInstruction
         }
-        return hintedPose?.hint ?? "Move your head slowly\nto complete the circle"
+        return hintedPose?.hint ?? tr("Move your head slowly\nto complete the circle")
     }
 
     /// Where the head is currently turned, for the ring's live indicator.
@@ -460,7 +460,7 @@ final class OnboardingController {
 
     /// Naming is the last input in an add/recapture flow, but only the
     /// halfway point of first-run setup, where the password still follows.
-    var nameStepPrimaryTitle: String { isEnrollmentOnly ? "Save" : "Continue" }
+    var nameStepPrimaryTitle: String { isEnrollmentOnly ? tr("Save") : tr("Continue") }
 
     // MARK: - Password
 
@@ -733,8 +733,8 @@ final class OnboardingController {
            let device = cameraDevices.first(where: { $0.id == id }) {
             return device.name
         }
-        guard let name = resolveDefaultCameraDevice()?.localizedName else { return "System default" }
-        return "\(name) (Default)"
+        guard let name = resolveDefaultCameraDevice()?.localizedName else { return tr("System default") }
+        return tr("%@ (Default)", name)
     }
 
     /// Writes the pick straight into Settings — the same `defaultCameraID` the Camera
@@ -979,13 +979,13 @@ final class OnboardingController {
     func confirmName() {
         let trimmed = pendingName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            nameError = "Enter a name."
+            nameError = tr("Enter a name.")
             return
         }
         // Skipped silently in the full setup flow, where the store is still locked and
         // `identities` is unreadable, not empty. `finish(password:)` re-checks once open.
         guard !store.nameIsTaken(trimmed, excluding: replacementIdentityID) else {
-            nameError = "A face named \"\(trimmed)\" is already enrolled."
+            nameError = tr("A face named \"%@\" is already enrolled.", trimmed)
             return
         }
         nameError = nil
@@ -1028,7 +1028,7 @@ final class OnboardingController {
     /// stored name, which the user now always chooses themselves.
     static let defaultName: String = {
         let name = NSFullUserName()
-        return name.isEmpty ? "Owner" : name
+        return name.isEmpty ? tr("Owner") : name
     }()
 
     // MARK: - Password
@@ -1040,7 +1040,7 @@ final class OnboardingController {
         guard !isSavingPassword else { return false }
         let trimmed = password
         guard !trimmed.isEmpty else {
-            passwordError = "Enter a password."
+            passwordError = tr("Enter a password.")
             return false
         }
         isSavingPassword = true
@@ -1052,7 +1052,7 @@ final class OnboardingController {
 
         do {
             try await Task.detached(priority: .userInitiated) {
-                try await SecureCredentialManager.unlockSession(reason: "Set up faceid_macos")
+                try await SecureCredentialManager.unlockSession(reason: tr("Set up faceid_macos"))
             }.value
 
             // Only now that the session key exists can samples be encrypted and saved.
@@ -1062,7 +1062,7 @@ final class OnboardingController {
                 let name = pendingName.trimmingCharacters(in: .whitespacesAndNewlines)
                 // The naming step couldn't run this check while the store was locked.
                 guard !store.nameIsTaken(name, excluding: replacementIdentityID) else {
-                    nameError = "A face named \"\(name)\" is already enrolled."
+                    nameError = tr("A face named \"%@\" is already enrolled.", name)
                     navDirection = .backward
                     withAnimation(OnboardingMetrics.stepAnimation) { step = .name }
                     return false

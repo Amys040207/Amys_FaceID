@@ -27,7 +27,7 @@ struct faceid_macosApp: App {
         DispatchQueue.main.async {
             delegate.bindOpenWindowAction { open(id: "settings") }
         }
-        return Window("faceid_macos Settings", id: "settings") {
+        return Window(tr("faceid_macos Settings"), id: "settings") {
             SettingsWindowView(environment: appDelegate.environment)
                 .onAppear {
                     delegate.bindOpenWindowAction { open(id: "settings") }
@@ -63,6 +63,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private var sessionMenuItem: NSMenuItem?
     /// Hidden unless a permission is missing — see `updateStatusItemForPermissions`.
     private var permissionMenuItem: NSMenuItem?
+    private var settingsMenuItem: NSMenuItem?
+    private var quitMenuItem: NSMenuItem?
     /// Bridges SwiftUI's `openWindow(\.settings)` action in from `faceid_macosApp.body`, since this plain `NSObject` has no
     /// `@Environment` of its own. Bound from the scene body (not `onAppear`) so it's ready before Settings has ever shown —
     /// `NSApp.windows` stops containing the window once fully closed, so only `openWindow(id:)` can reliably re-create it.
@@ -150,6 +152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             sessionMenuItem = nil
             statusTilesMenuItem = nil
             permissionMenuItem = nil
+            settingsMenuItem = nil
+            quitMenuItem = nil
         }
     }
 
@@ -183,14 +187,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
         menu.addItem(.separator())
 
-        let settingsItem = NSMenuItem(title: "Settings", action: #selector(openSettingsWindow), keyEquivalent: ",")
+        let settingsItem = NSMenuItem(title: tr("Settings"), action: #selector(openSettingsWindow), keyEquivalent: ",")
         settingsItem.target = self
+        settingsMenuItem = settingsItem
         settingsItem.image = NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: nil)
         menu.addItem(settingsItem)
 
-        let quitItem = NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: tr("Quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quitItem.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: nil)
         menu.addItem(quitItem)
+        quitMenuItem = quitItem
 
         item.menu = menu
         statusItem = item
@@ -226,21 +232,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let isPausedByPlaces = !environment.placesMonitor.allowsUnlock
         statusItem.button?.toolTip = hasProblem
             ? Self.permissionSummary(missing)
-            : (isLocked ? "faceid_macos is locked" : (isPausedByPlaces ? "faceid_macos is paused — not at a trusted place" : nil))
+            : (isLocked ? tr("faceid_macos is off") : (isPausedByPlaces ? tr("faceid_macos is paused — not at a trusted place") : nil))
 
         permissionMenuItem?.isHidden = !hasProblem
         if hasProblem {
-            permissionMenuItem?.title = Self.permissionSummary(missing) + " — Fix in Settings"
+            permissionMenuItem?.title = tr("%@ — Fix in Settings", Self.permissionSummary(missing))
             permissionMenuItem?.image = NSImage(
                 systemSymbolName: "exclamationmark.triangle.fill",
-                accessibilityDescription: "Permission missing"
+                accessibilityDescription: tr("Permission missing")
             )
         }
     }
 
     private static func permissionSummary(_ missing: [FaceIDMacOSPermission]) -> String {
-        let names = missing.map { $0 == .camera ? "Camera" : "Accessibility" }
-        return "faceid_macos needs " + names.joined(separator: " and ") + " access"
+        if missing.count > 1 { return tr("faceid_macos needs Camera and Accessibility access") }
+        return missing.first == .camera ? tr("faceid_macos needs Camera access") : tr("faceid_macos needs Accessibility access")
     }
 
     /// Custom mark, not an SF Symbol. A single-scale vector asset reports its design size with no scaling metadata, so left
@@ -420,9 +426,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         }
 
         if let row = sessionMenuItem {
-            row.title = isOn ? "Turn Off" : "Turn On with Touch ID…"
+            row.title = isOn ? tr("Turn Off") : tr("Turn On with Touch ID…")
             row.image = nil
         }
+        // The language may have changed since the menu was built.
+        settingsMenuItem?.title = tr("Settings")
+        quitMenuItem?.title = tr("Quit")
+        updateStatusItemForPermissions()
     }
 
     // MARK: - Auto-lock notice
@@ -489,9 +499,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         case .notRequired: return nil
         case .trusted(.network(let ssid)): return .init(title: ssid, isTrusted: true)
         case .trusted(.location(let name)): return .init(title: name, isTrusted: true)
-        case .pending: return .init(title: "Checking…", isTrusted: false)
-        case .untrusted: return .init(title: "Not trusted", isTrusted: false)
-        case .noPermission: return .init(title: "Location off", isTrusted: false)
+        case .pending: return .init(title: tr("Checking…"), isTrusted: false)
+        case .untrusted: return .init(title: tr("Not trusted"), isTrusted: false)
+        case .noPermission: return .init(title: tr("Location off"), isTrusted: false)
         }
     }
 
@@ -599,14 +609,15 @@ private final class StatusTilesView: NSView {
     func update(session: SessionState, places: PlacesTile?) {
         switch session {
         case .on:
-            sessionTile.configure(image: Self.faceIDMacOSIcon(crossedOut: false), tint: .labelColor, title: "faceid_macos is on")
+            sessionTile.configure(image: Self.faceIDMacOSIcon(crossedOut: false), tint: .labelColor, title: tr("faceid_macos is on"))
         case .paused:
             // On, but Places is holding it back here — the mark stays, dimmed.
-            sessionTile.configure(image: Self.faceIDMacOSIcon(crossedOut: false), tint: .secondaryLabelColor, title: "faceid_macos paused")
+            sessionTile.configure(image: Self.faceIDMacOSIcon(crossedOut: false), tint: .secondaryLabelColor, title: tr("faceid_macos paused"))
         case .off:
-            sessionTile.configure(image: Self.faceIDMacOSIcon(crossedOut: true), tint: .secondaryLabelColor, title: "faceid_macos is off")
+            sessionTile.configure(image: Self.faceIDMacOSIcon(crossedOut: true), tint: .secondaryLabelColor, title: tr("faceid_macos is off"))
         }
-        sessionTile.setAccessibilityLabel(session == .off ? "faceid_macos is off. Turn on" : "faceid_macos is \(session == .paused ? "paused" : "on"). Turn off")
+        let status = session == .off ? tr("faceid_macos is off") : (session == .paused ? tr("faceid_macos paused") : tr("faceid_macos is on"))
+        sessionTile.setAccessibilityLabel(status + ". " + (session == .off ? tr("Turn on") : tr("Turn Off")))
 
         if let places {
             let symbol = places.isTrusted ? "location.fill" : "location.slash.fill"

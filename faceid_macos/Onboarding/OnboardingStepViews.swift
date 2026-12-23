@@ -20,13 +20,16 @@ struct IntroStepView: View {
                 Text("faceid_macos")
                     .font(FaceIDMacOSTheme.Font.title)
                     .foregroundStyle(FaceIDMacOSTheme.textPrimary)
-                Text("Face Unlock for Mac")
+                Text(tr("Face Unlock for Mac"))
                     .font(FaceIDMacOSTheme.Font.button)
                     .foregroundStyle(FaceIDMacOSTheme.textSecondary)
 
+                LanguagePicker()
+                    .padding(.top, 12)
+
                 Spacer(minLength: 12)
 
-                PillButton(title: "Next") {
+                PillButton(title: tr("Next")) {
                     controller.advance()
                 }
             }
@@ -39,6 +42,33 @@ struct IntroStepView: View {
         .onboardingContentPadding()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(FaceIDMacOSTheme.panel)
+    }
+}
+
+/// Starts on the Mac's own language; the screen switches as soon as the other is picked.
+private struct LanguagePicker: View {
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(AppLanguage.allCases) { language in
+                let isSelected = language == AppLanguage.current
+                Button { withAnimation(.snappy(duration: 0.25)) { AppLanguage.current = language } } label: {
+                    Text(language.name)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(isSelected ? FaceIDMacOSTheme.textPrimary : FaceIDMacOSTheme.textSecondary)
+                        .padding(.horizontal, 12)
+                        .frame(height: 26)
+                        .background(.white.opacity(isSelected ? 0.18 : 0), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(.white.opacity(0.07), in: Capsule())
+        .fixedSize()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(tr("Language"))
     }
 }
 
@@ -60,28 +90,28 @@ struct PermissionsStepView: View {
         VStack(alignment: .leading, spacing: 10) {
             StepHeader(
                 icon: "lock.shield.fill",
-                title: "Permissions"
+                title: tr("Permissions")
             )
 
             PermissionRow(
                 icon: "accessibility",
-                title: "Accessibility",
-                detail: "Types your password to unlock",
+                title: tr("Accessibility"),
+                detail: tr("Types your password to unlock"),
                 granted: controller.accessibilityGranted
             ) { controller.grantAccessibility() }
 
             PermissionRow(
                 icon: "camera.fill",
-                title: "Camera",
-                detail: "Recognizes your face",
+                title: tr("Camera"),
+                detail: tr("Recognizes your face"),
                 granted: controller.cameraPermission == .granted
             ) { controller.grantCamera() }
 
             HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
+                PillButton(title: tr("Back"), style: .secondary) {
                     controller.back()
                 }
-                PillButton(title: "Next", isEnabled: controller.bothPermissionsGranted) {
+                PillButton(title: tr("Next"), isEnabled: controller.bothPermissionsGranted) {
                     controller.advance()
                 }
             }
@@ -104,13 +134,13 @@ struct SecurityNoticeStepView: View {
                 .foregroundStyle(FaceIDMacOSTheme.textPrimary)
                 .padding(.leading, 4)
 
-            Text("faceid_macos is not as secure as Apple's FaceID or TouchID.")
+            Text(tr("faceid_macos is not as secure as Apple's FaceID or TouchID."))
                 .font(FaceIDMacOSTheme.Font.title)
                 .foregroundStyle(FaceIDMacOSTheme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 4)
 
-            Text("It uses your Mac's standard webcam and is designed for convenience, not high-security authentication.")
+            Text(tr("It uses your Mac's standard webcam and is designed for convenience, not high-security authentication."))
                 .font(FaceIDMacOSTheme.Font.passwordCaption)
                 .foregroundStyle(FaceIDMacOSTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -120,15 +150,15 @@ struct SecurityNoticeStepView: View {
             HStack(spacing: 10) {
                 if controller.isPostUpdateNotice {
                     // Declining isn't a real option here — see `declinePostUpdateNotice()`.
-                    PillButton(title: "No thanks", style: .secondary) {
+                    PillButton(title: tr("No thanks"), style: .secondary) {
                         controller.declinePostUpdateNotice()
                     }
                 } else {
-                    PillButton(title: "Back", style: .secondary) {
+                    PillButton(title: tr("Back"), style: .secondary) {
                         controller.back()
                     }
                 }
-                PillButton(title: "I understand", isDefault: true) {
+                PillButton(title: tr("I understand"), isDefault: true) {
                     controller.advance()
                 }
             }
@@ -148,12 +178,12 @@ struct PreSetupStepView: View {
         VStack(spacing: 2) {
             HStack(alignment: .top, spacing: 2) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Set up\nyour face")
+                    Text(tr("Set up\nyour face"))
                         .font(FaceIDMacOSTheme.Font.title)
                         .foregroundStyle(FaceIDMacOSTheme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text("Look at the camera, then\nroll your head in a circle")
+                    Text(tr("Look at the camera, then\nroll your head in a circle"))
                         .font(FaceIDMacOSTheme.Font.button)
                         .foregroundStyle(FaceIDMacOSTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -167,10 +197,10 @@ struct PreSetupStepView: View {
             Spacer(minLength: 4)
 
             HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
+                PillButton(title: tr("Back"), style: .secondary) {
                     controller.back()
                 }
-                PillButton(title: "Next") {
+                PillButton(title: tr("Next")) {
                     controller.advance()
                 }
             }
@@ -183,7 +213,7 @@ struct PreSetupStepView: View {
 
 private struct UnlockGlyphView: View {
     var body: some View {
-        LoopingVideoView(resourceName: "idleanimation")
+        MochiView(isActive: true, showsFrame: true)
     }
 }
 
@@ -196,8 +226,8 @@ struct SelectCameraStepView: View {
         VStack(alignment: .leading, spacing: 8) {
             StepHeader(
                 icon: "camera.fill",
-                title: "Select camera",
-                detail: "Used to set up your face and to unlock your Mac."
+                title: tr("Select camera"),
+                detail: tr("Used to set up your face and to unlock your Mac.")
             )
 
             Spacer(minLength: 2)
@@ -212,10 +242,10 @@ struct SelectCameraStepView: View {
             Spacer(minLength: 4)
 
             HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
+                PillButton(title: tr("Back"), style: .secondary) {
                     controller.back()
                 }
-                PillButton(title: "Next") {
+                PillButton(title: tr("Next")) {
                     controller.advance()
                 }
             }
@@ -294,7 +324,8 @@ struct EnrollStepView: View {
             // as the camera blurs in to take its place. Layered under the face frame.
             ZStack {
                 if showsIdleAnimation {
-                    LoopingVideoView(resourceName: "idleanimation2")
+                    MochiView(isActive: true)
+                        .padding(OnboardingMetrics.enrollIdleAnimationSize * 0.2)
                         .frame(
                             width: OnboardingMetrics.enrollIdleAnimationSize,
                             height: OnboardingMetrics.enrollIdleAnimationSize
@@ -458,7 +489,7 @@ private struct EnrollmentCloseButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .accessibilityLabel("Close")
+        .accessibilityLabel(tr("Close"))
     }
 }
 
@@ -488,13 +519,13 @@ struct NameStepView: View {
         VStack(alignment: .leading, spacing: 8) {
             StepHeader(
                 icon: "person.crop.circle.fill",
-                title: "Name this face",
-                detail: "Used to tell enrolled faces apart when more than one person is set up on this Mac."
+                title: tr("Name this face"),
+                detail: tr("Used to tell enrolled faces apart when more than one person is set up on this Mac.")
             )
 
             Spacer(minLength: 2)
 
-            PillTextField(placeholder: "Enter a name...", text: $controller.pendingName, autofocus: true) {
+            PillTextField(placeholder: tr("Enter a name..."), text: $controller.pendingName, autofocus: true) {
                 controller.confirmName()
             }
 
@@ -506,7 +537,7 @@ struct NameStepView: View {
             }
 
             HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
+                PillButton(title: tr("Back"), style: .secondary) {
                     controller.back()
                 }
                 PillButton(title: controller.nameStepPrimaryTitle, isEnabled: !trimmedName.isEmpty, isDefault: true) {
@@ -531,13 +562,13 @@ struct PasswordStepView: View {
         VStack(alignment: .leading, spacing: 8) {
             StepHeader(
                 icon: "key.fill",
-                title: "Enter your password",
-                detail: "Needed to unlock your Mac. It is encrypted and stored only on this device, and never leaves your Mac."
+                title: tr("Enter your password"),
+                detail: tr("Needed to unlock your Mac. It is encrypted and stored only on this device, and never leaves your Mac.")
             )
 
             Spacer(minLength: 2)
 
-            PillSecureField(placeholder: "Enter password...", text: $password, autofocus: true) {
+            PillSecureField(placeholder: tr("Enter password..."), text: $password, autofocus: true) {
                 guard !password.isEmpty, !controller.isSavingPassword else { return }
                 Task { _ = await controller.finish(password: password) }
             }
@@ -549,11 +580,11 @@ struct PasswordStepView: View {
             }
 
             HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
+                PillButton(title: tr("Back"), style: .secondary) {
                     controller.back()
                 }
                 PillButton(
-                    title: controller.isSavingPassword ? "Saving…" : "Confirm",
+                    title: controller.isSavingPassword ? tr("Saving…") : tr("Confirm"),
                     isEnabled: !password.isEmpty && !controller.isSavingPassword,
                     isDefault: true
                 ) {
@@ -576,9 +607,9 @@ struct LooksStepView: View {
         VStack(alignment: .leading, spacing: 8) {
             StepHeader(
                 icon: "eyeglasses",
-                title: "Glasses or a mask?",
+                title: tr("Glasses or a mask?"),
                 detail: controller.lookError
-                    ?? "Skip this and your Mac still tries to recognise you in them. For the best results, put yours on and scan it too."
+                    ?? tr("Skip this and your Mac still tries to recognise you in them. For the best results, put yours on and scan it too.")
             )
 
             Spacer(minLength: 2)
@@ -587,7 +618,7 @@ struct LooksStepView: View {
                 ForEach(FaceLook.allCases) { look in
                     let isSaved = controller.savedLooks.contains(look)
                     SettingsOptionTile(
-                        title: isSaved ? "\(look.title) added" : look.title,
+                        title: isSaved ? tr("%@ added", look.title) : look.title,
                         isSelected: isSaved,
                         action: { controller.scanLook(look) },
                         previewHeight: 56
@@ -605,10 +636,10 @@ struct LooksStepView: View {
             Spacer(minLength: 4)
 
             HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
+                PillButton(title: tr("Back"), style: .secondary) {
                     controller.back()
                 }
-                PillButton(title: controller.savedLooks.isEmpty ? "Skip" : "Continue", isDefault: true) {
+                PillButton(title: controller.savedLooks.isEmpty ? tr("Skip") : tr("Continue"), isDefault: true) {
                     controller.advance()
                 }
             }
@@ -631,8 +662,8 @@ struct LivenessStepView: View {
         VStack(alignment: .leading, spacing: 8) {
             StepHeader(
                 icon: "eye.fill",
-                title: "Liveness detection",
-                detail: "Checks that you're a live person, not a photo. Light is quicker. Heavy also needs a blink or a small head movement."
+                title: tr("Liveness detection"),
+                detail: tr("Checks that you're a live person, not a photo. Light is quicker. Heavy also needs a blink or a small head movement.")
             )
 
             Spacer(minLength: 2)
@@ -643,10 +674,10 @@ struct LivenessStepView: View {
             Spacer(minLength: 4)
 
             HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
+                PillButton(title: tr("Back"), style: .secondary) {
                     controller.back()
                 }
-                PillButton(title: "Continue", isDefault: true) {
+                PillButton(title: tr("Continue"), isDefault: true) {
                     controller.advance()
                 }
             }
@@ -669,7 +700,7 @@ private struct OnboardingLivenessPicker: View {
 
         var title: String {
             switch self {
-            case .off: return "Off"
+            case .off: return tr("Off")
             case .light: return LivenessMode.light.title
             case .heavy: return LivenessMode.heavy.title
             }
@@ -741,7 +772,7 @@ struct AnimationStyleStepView: View {
         VStack(alignment: .leading, spacing: 8) {
             StepHeader(
                 icon: "sparkles",
-                title: "Animation style"
+                title: tr("Animation style")
             )
 
             Spacer(minLength: 2)
@@ -772,10 +803,10 @@ struct AnimationStyleStepView: View {
             Spacer(minLength: 4)
 
             HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
+                PillButton(title: tr("Back"), style: .secondary) {
                     controller.back()
                 }
-                PillButton(title: "Continue", isDefault: true) {
+                PillButton(title: tr("Continue"), isDefault: true) {
                     controller.advance()
                 }
             }
@@ -808,8 +839,8 @@ struct TriggersStepView: View {
         VStack(alignment: .leading, spacing: 8) {
             StepHeader(
                 icon: "bolt.fill",
-                title: "Triggers",
-                detail: "Choose when to look for your face. Pick as many as you like."
+                title: tr("Triggers"),
+                detail: tr("Choose when to look for your face. Pick as many as you like.")
             )
 
             Spacer(minLength: 2)
@@ -823,10 +854,10 @@ struct TriggersStepView: View {
             Spacer(minLength: 4)
 
             HStack(spacing: 10) {
-                PillButton(title: "Back", style: .secondary) {
+                PillButton(title: tr("Back"), style: .secondary) {
                     controller.back()
                 }
-                PillButton(title: "Continue", isDefault: true) {
+                PillButton(title: tr("Continue"), isDefault: true) {
                     controller.advance()
                 }
             }
@@ -858,7 +889,7 @@ extension View {
 struct CompleteStepView: View {
     var body: some View {
         HStack(spacing: 12) {
-            Text("You're all set")
+            Text(tr("You're all set"))
                 .font(FaceIDMacOSTheme.Font.title)
                 .foregroundStyle(FaceIDMacOSTheme.textPrimary)
             Spacer(minLength: 4)

@@ -34,7 +34,7 @@ struct NotchOverlayView: View {
     /// Visual mirrors of the controller's target state — see the file header for why
     /// these are separate `@State` rather than computed directly.
     @State private var visualIsExpanded = false
-    /// Original video's depth tilt: flat once true. Trails `visualIsExpanded` on open by
+    /// Original style's depth tilt: flat once true. Trails `visualIsExpanded` on open by
     /// `scanDepthEnterDelay` and follows it immediately on close — see `updateScanDepth()`.
     @State private var isScanDepthFlat = false
     @State private var scanDepthTask: Task<Void, Never>?
@@ -91,7 +91,7 @@ struct NotchOverlayView: View {
     }
 
     /// Onboarding always uses the full panel, and `.none` keeps the full expansion too
-    /// (it only drops the video) — so this is specifically `.minimal` scan content. The Places
+    /// (it only drops the animation) — so this is specifically `.minimal` scan content. The Places
     /// notice always uses the minimal silhouette, whatever style is chosen.
     private var isMinimalScan: Bool {
         onboardingController == nil && (isPlacesNotice || controller.activeUnlockStyle == .minimal)
@@ -125,7 +125,7 @@ struct NotchOverlayView: View {
 
     /// The panel's settled, fully-open size (hover bump included) for scan content, Minimal
     /// or Original. Scan content is laid out at this fixed size rather than the animating
-    /// `currentSize`, so the lock and video don't ride the panel's spring overshoot — the
+    /// `currentSize`, so the lock and mochi don't ride the panel's spring overshoot — the
     /// shape clips them instead.
     private var scanContentSize: CGSize {
         let bump: CGFloat = isHovering ? NotchGeometry.hoverBump : 0
@@ -258,7 +258,14 @@ struct NotchOverlayView: View {
         isScanPulseDimmed ? NotchGeometry.scanPulseOpacity : 1
     }
 
-    /// The breathing pulse is applied to the video only, never the lock icon or the
+    private func mochi(showsFrame: Bool) -> MochiView {
+        MochiView(
+            media: controller.media, gaze: controller.mochiGaze, wear: controller.mochiWear,
+            isActive: isScanning, showsFrame: showsFrame
+        )
+    }
+
+    /// The breathing pulse is applied to the mochi only, never the lock icon or the
     /// whole panel — hence passing it into `MinimalUnlockView` rather than wrapping `Group`.
     @ViewBuilder
     private var scanContent: some View {
@@ -274,7 +281,7 @@ struct NotchOverlayView: View {
             )
         } else if isMinimalScan {
             MinimalUnlockView(
-                media: controller.media,
+                mochi: mochi(showsFrame: false),
                 isUnlocked: isMinimalLockOpen,
                 // The notch's flare eats `topRadius` before any real black starts.
                 edgeInset: NotchGeometry.minimalContentEdgeInset
@@ -290,7 +297,7 @@ struct NotchOverlayView: View {
                 pulseOpacity: scanPulseOpacity
             )
         } else {
-            DepthScanAnimationView(media: controller.media, depthProgress: isScanDepthFlat ? 0 : 1)
+            TiltingMochiView(mochi: mochi(showsFrame: true), tilt: isScanDepthFlat ? 0 : 1)
                 .padding(.leading, scanContentPaddingLeading)
                 .padding(.trailing, scanContentPaddingTrailing)
                 .padding(.top, scanContentPaddingTop)
@@ -319,7 +326,7 @@ struct NotchOverlayView: View {
             .scaleEffect(visualIsExpanded ? 1 : 0.3)
             .offset(y: contentEntryOffset)
             // Scan content only (not onboarding): on open, it gets a more damped spring
-            // than the panel so the lock icon and video settle without bouncing.
+            // than the panel so the lock icon and mochi settle without bouncing.
             .transaction(value: visualIsExpanded) { transaction in
                 guard onboardingController == nil, visualIsExpanded, transaction.animation != nil else { return }
                 transaction.animation = .spring(
@@ -451,12 +458,12 @@ struct NotchOverlayView: View {
         choreographyTask = nil
 
         // A collapse cancelled during the tilt's head start (below) leaves the panel
-        // open with the video still tilted — swing it back flat.
+        // open with the mochi still tilted — swing it back flat.
         if wantExpanded && visualIsExpanded && !isScanDepthFlat {
             updateScanDepth()
         }
 
-        // Original video: on collapse, tilt back first and hold the collapse (and any
+        // Original style: on collapse, tilt back first and hold the collapse (and any
         // pill slide-out trailing it) for `scanDepthExitLead`.
         let collapsing = !wantExpanded && visualIsExpanded
         let lead = NotchGeometry.scanDepthExitLead

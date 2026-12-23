@@ -338,7 +338,8 @@ final class FaceUnlockCoordinator {
             if showsUI {
                 NotchOverlayController.shared.finish(success: true)
             }
-        case .consistentlyWrongFace:
+        case .consistentlyWrongFace(let face):
+            VisitorLog.shared.record(.notRecognized, face: face)
             statusMessage = "Face not recognized."
             if showsUI {
                 NotchOverlayController.shared.finish(success: false)
@@ -347,7 +348,8 @@ final class FaceUnlockCoordinator {
             } else {
                 scheduleAutoRetryIfEnabled(after: headlessRetryDelay)
             }
-        case .spoofSuspected:
+        case .spoofSuspected(let face):
+            VisitorLog.shared.record(.notLive, face: face)
             statusMessage = "Couldn't confirm a live face."
             if showsUI {
                 NotchOverlayController.shared.finish(success: false)
@@ -387,9 +389,10 @@ final class FaceUnlockCoordinator {
 
     private enum ScanOutcome {
         case matched
-        case consistentlyWrongFace
+        /// Carries a crop of the face, for the visitor log.
+        case consistentlyWrongFace(CGImage?)
         /// A deny cue (glare, device rectangle) fired — actively rejected as a spoof regardless of match. Same failure path as `.consistentlyWrongFace`.
-        case spoofSuspected
+        case spoofSuspected(CGImage?)
         case noResolution
     }
 
@@ -411,6 +414,9 @@ final class FaceUnlockCoordinator {
         var livenessConfirmed = !livenessEnabled
         /// Last frame's selected face, passed back so `selectDominantFace` stays on the same person instead of flip-flopping.
         var lastFaceBoundingBox: CGRect?
+        /// The mochi copies glasses and masks. A mask has to be seen twice running, since a bare face is sometimes taken for one.
+        var nextGlassesCheck = ContinuousClock.now
+        var maskSightings = 0
         /// Cheap way to detect "no new camera frame yet" vs. "fresh frame" — without it a repeat frame would corrupt the liveness motion signal.
         var lastProcessedFrameID: UInt64?
         /// Inherits an already-lit light from a superseded cycle rather than re-measuring a room the light itself brightened.
@@ -448,10 +454,22 @@ final class FaceUnlockCoordinator {
             guard let (result, livenessFrame) = outcome else {
                 wrongFaceStartedAt = nil
                 lastFaceBoundingBox = nil
+                NotchOverlayController.shared.lookAt(nil)
                 try? await Task.sleep(nanoseconds: 20_000_000)
                 continue
             }
             lastFaceBoundingBox = result.face.normalizedBoundingBox
+            if requireOverlayScanning {
+                NotchOverlayController.shared.lookAt(result.face.normalizedBoundingBox)
+                // On the side: dressing up the mochi must never hold up the unlock.
+                if !NotchOverlayController.shared.mochiWear.contains(.glasses), ContinuousClock.now >= nextGlassesCheck {
+                    nextGlassesCheck = .now + .milliseconds(700)
+                    Task.detached(priority: .utility) {
+                        guard FaceDetector.wearsGlasses(result.face, in: frame.image) else { return }
+                        await NotchOverlayController.shared.putOn(.glasses)
+                    }
+                }
+            }
 
             // Fed regardless of match, so liveness stays a genuinely independent gate rather than one starved by recognition confidence.
             var confirmingCue: LivenessCue?
@@ -461,7 +479,7 @@ final class FaceUnlockCoordinator {
                 case .denied:
                     // Overrides everything, including a match and any confirmation that already happened.
                     lastOutcome = snapshot.decision.denialReason
-                    return .spoofSuspected
+                    return .spoofSuspected(FaceDetector.crop(result.face, from: frame.image, paddingFraction: 0.4))
                 case .confirmed(let cue):
                     livenessConfirmed = true
                     confirmingCue = cue
@@ -471,9 +489,14 @@ final class FaceUnlockCoordinator {
             }
 
             // `activeIdentities`, not `identities`: someone switched off on the Your Face page stays enrolled but must not unlock.
-            let matched = await pipeline.match(
+            let match = await pipeline.match(
                 result, in: frame.image, against: FaceEnrollmentStore.shared.activeIdentities, threshold: matchThreshold
             )
+            let matched = match.identity
+            maskSightings = match.wearsMask ? maskSightings + 1 : 0
+            if requireOverlayScanning, match.wearsMask, matched != nil || maskSightings >= 2 {
+                NotchOverlayController.shared.putOn(.mask)
+            }
 
             if let matched {
                 wrongFaceStartedAt = nil
@@ -484,7 +507,7 @@ final class FaceUnlockCoordinator {
                     wrongFaceStartedAt = .now
                 }
                 if ContinuousClock.now - wrongFaceStartedAt! >= wrongFaceGraceDuration {
-                    return .consistentlyWrongFace
+                    return .consistentlyWrongFace(FaceDetector.crop(result.face, from: frame.image, paddingFraction: 0.4))
                 }
             }
 

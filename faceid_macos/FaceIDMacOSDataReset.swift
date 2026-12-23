@@ -14,6 +14,7 @@ enum FaceIDMacOSDataReset {
     static func clearAllDataAndRelaunch() {
         // Faces first — same order as removing the password, which drops the session key the store is encrypted under.
         FaceEnrollmentStore.shared.deleteAll()
+        VisitorLog.shared.removeAll()
         // Ignored on failure: the domain wipe below still sends the relaunch into onboarding, which saves a new password
         // over whatever is left.
         try? SecureCredentialManager.deletePassword()

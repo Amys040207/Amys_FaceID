@@ -64,6 +64,10 @@ final class NotchOverlayController {
         if case .scan(let media) = content { return media }
         return .idle
     }
+    /// Where the face being scanned is, for the mochi to look at — see `MochiView.gaze`.
+    private(set) var mochiGaze: CGPoint?
+    private(set) var mochiWear: MochiWear = []
+
     private(set) var geometry: NotchGeometry = .forMainScreen()
     /// Read by the view for the hover-driven size/shadow bump — irrelevant
     /// to the phase state machine itself.
@@ -94,7 +98,7 @@ final class NotchOverlayController {
     /// Guards `primeWindowIfNeeded` so the extra render pass only happens on the first show.
     private var hasPrimedWindow = false
 
-    /// Matches the success asset duration (~1.22s) plus a short beat to read the final frame.
+    /// Long enough for the mochi's hop, wink and smile.
     private let successHoldDuration: Duration = .milliseconds(1_700)
     /// Non-private so FaceUnlockCoordinator's auto-retry can wait this out too.
     let failureHoldDuration: Duration = .seconds(5)
@@ -225,6 +229,7 @@ final class NotchOverlayController {
         geometry = windowController.currentGeometry
         activeUnlockStyle = FaceIDMacOSSettings.shared.effectiveUnlockAnimationStyle
         content = .scan(.idle)
+        resetMochi()
         phase = .scanning
         updateInteractivity()
 
@@ -233,6 +238,32 @@ final class NotchOverlayController {
             guard let self, !Task.isCancelled, self.phase == .scanning else { return }
             await self.collapse()
         }
+    }
+
+    // MARK: - Mochi (FaceUnlockCoordinator)
+
+    /// `box` is Vision's normalized box, bottom-left origin, in the camera's own unmirrored view. `nil` once the face is gone.
+    func lookAt(_ box: CGRect?) {
+        guard let box else {
+            if mochiGaze != nil { mochiGaze = nil }
+            return
+        }
+        func clamped(_ value: CGFloat) -> CGFloat { min(max(value, -1), 1) }
+        // The camera's left is the viewer's right.
+        let gaze = CGPoint(x: clamped((0.5 - box.midX) * 3), y: clamped((0.5 - box.midY) * 3))
+        // Small moves are left out, so the panel isn't redrawn on every camera frame.
+        if let old = mochiGaze, hypot(old.x - gaze.x, old.y - gaze.y) < 0.12 { return }
+        mochiGaze = gaze
+    }
+
+    func putOn(_ wear: MochiWear) {
+        guard !mochiWear.isSuperset(of: wear) else { return }
+        mochiWear.formUnion(wear)
+    }
+
+    private func resetMochi() {
+        mochiGaze = nil
+        mochiWear = []
     }
 
     // MARK: - Window priming (first show only)
@@ -270,6 +301,7 @@ final class NotchOverlayController {
         primeWindowIfNeeded { [weak self] in
             guard let self else { return }
             content = .scan(.idle)
+            resetMochi()
             phase = .scanning
             windowController.show()
             updateInteractivity()

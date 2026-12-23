@@ -27,8 +27,8 @@ enum OnboardingMetrics {
     /// The camera/enrollment step's width — deliberately independent of `panelWidth`.
     static let enrollPanelWidth: CGFloat = 320
 
-    static let notchIntroHeight: CGFloat = 175
-    static let pillIntroHeight: CGFloat = 175
+    static let notchIntroHeight: CGFloat = 218
+    static let pillIntroHeight: CGFloat = 206
     static let notchPermissionsHeight: CGFloat = 264
     static let pillPermissionsHeight: CGFloat = 264
     static let notchSecurityNoticeHeight: CGFloat = 308
@@ -256,7 +256,7 @@ enum OnboardingMetrics {
     /// The opening text, face frame and idle animation arrive out of a blur.
     static let enrollIntroBlurIn: Double = 0.6
     static let enrollIntroBlurRadius: CGFloat = 10
-    /// The idle animation (`idleanimation2`) played inside the ring while the camera
+    /// The mochi shown inside the ring while the camera
     /// starts up, and how it blurs away as the camera arrives.
     /// Same size as the camera preview, so it sits exactly where the camera will appear,
     /// with the same gap to the grey ring.

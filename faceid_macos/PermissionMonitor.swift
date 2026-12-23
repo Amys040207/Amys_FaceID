@@ -17,15 +17,15 @@ enum FaceIDMacOSPermission: Hashable {
 
     var title: String {
         switch self {
-        case .camera: return "Camera access is off"
-        case .accessibility: return "Accessibility access is off"
+        case .camera: return tr("Camera access is off")
+        case .accessibility: return tr("Accessibility access is off")
         }
     }
 
     var detail: String {
         switch self {
-        case .camera: return "faceid_macos needs the camera to recognise your face."
-        case .accessibility: return "faceid_macos needs Accessibility to type your password on the lock screen."
+        case .camera: return tr("faceid_macos needs the camera to recognise your face.")
+        case .accessibility: return tr("faceid_macos needs Accessibility to type your password on the lock screen.")
         }
     }
 

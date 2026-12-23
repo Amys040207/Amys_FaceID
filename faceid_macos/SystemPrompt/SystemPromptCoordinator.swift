@@ -107,7 +107,7 @@ final class SystemPromptCoordinator {
                 try await Task.detached(priority: .userInitiated) { try prompt.fill() }.value
                 self.state = .filled
             } catch {
-                self.fail("Couldn't fill this in")
+                self.fail(tr("Couldn't fill this in"))
             }
         }
     }
@@ -128,7 +128,7 @@ final class SystemPromptCoordinator {
     ///   Heavy here, whatever the lock screen uses: a photo must not be able to approve an admin request.
     private func recognize() async -> String? {
         await camera.start()
-        if camera.errorMessage != nil { return "Camera unavailable" }
+        if camera.errorMessage != nil { return tr("Camera unavailable") }
 
         let pipeline = faceUnlock.pipeline
         let liveness = LivenessAnalyzer()
@@ -166,7 +166,7 @@ final class SystemPromptCoordinator {
             lastBox = result.face.normalizedBoundingBox
 
             switch liveness.observe(livenessFrame).decision {
-            case .denied: return "Couldn't confirm a live face"
+            case .denied: return tr("Couldn't confirm a live face")
             case .confirmed: isLive = true
             case .pending: break
             }
@@ -174,16 +174,16 @@ final class SystemPromptCoordinator {
             let matched = await pipeline.match(
                 result, in: frame.image, against: FaceEnrollmentStore.shared.activeIdentities, threshold: faceUnlock.matchThreshold
             )
-            if matched != nil {
+            if matched.identity != nil {
                 wrongFaceSince = nil
-                if isLive { return canOffer ? nil : "Not available right now" }
+                if isLive { return canOffer ? nil : tr("Not available right now") }
             } else {
                 let since = wrongFaceSince ?? .now
                 wrongFaceSince = since
-                if ContinuousClock.now - since >= wrongFaceGrace { return "Face not recognized" }
+                if ContinuousClock.now - since >= wrongFaceGrace { return tr("Face not recognized") }
             }
         }
-        return sawFace ? "Blink or move a little, then retry" : "No face found"
+        return sawFace ? tr("Blink or move a little, then retry") : tr("No face found")
     }
 
     // MARK: - Panel
@@ -224,9 +224,9 @@ struct SystemPromptButton: View {
 
     private var label: String {
         switch coordinator.state {
-        case .ready: return "Use Face"
-        case .scanning: return "Look at the camera and blink"
-        case .filled: return "Done"
+        case .ready: return tr("Use Face")
+        case .scanning: return tr("Look at the camera and blink")
+        case .filled: return tr("Done")
         case .failed(let reason): return reason
         }
     }

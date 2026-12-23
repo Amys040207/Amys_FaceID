@@ -19,9 +19,9 @@ nonisolated enum FaceLook: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .glasses: return "Glasses"
-        case .mask: return "Mask"
-        case .glassesAndMask: return "Both"
+        case .glasses: return tr("Glasses")
+        case .mask: return tr("Mask")
+        case .glassesAndMask: return tr("Both")
         }
     }
 
@@ -36,9 +36,9 @@ nonisolated enum FaceLook: String, CaseIterable, Identifiable {
     /// Opening line of this look's scan.
     var scanInstruction: String {
         switch self {
-        case .glasses: return "Keep your glasses on\nand look at the camera"
-        case .mask: return "Keep your mask on\nand look at the camera"
-        case .glassesAndMask: return "Keep your glasses and mask on\nand look at the camera"
+        case .glasses: return tr("Keep your glasses on\nand look at the camera")
+        case .mask: return tr("Keep your mask on\nand look at the camera")
+        case .glassesAndMask: return tr("Keep your glasses and mask on\nand look at the camera")
         }
     }
 

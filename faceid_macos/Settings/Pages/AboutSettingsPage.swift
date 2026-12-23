@@ -25,7 +25,7 @@ struct AboutSettingsPage: View {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = info?["CFBundleVersion"] as? String ?? "1"
-        return "Version \(short) (\(build))"
+        return tr("Version %@ (%@)", short, build)
     }
 
     var body: some View {
@@ -34,8 +34,8 @@ struct AboutSettingsPage: View {
             updatesGroup
             creditsSection
             SettingsGroup {
-                SettingsRowContent(title: "Clear all data") {
-                    HoldToConfirmButton(title: "Clear") {
+                SettingsRowContent(title: tr("Clear all data")) {
+                    HoldToConfirmButton(title: tr("Clear")) {
                         withAnimation(SettingsMetrics.popupAnimation) { isConfirmingClear = true }
                     }
                 }
@@ -70,8 +70,8 @@ struct AboutSettingsPage: View {
         SettingsGroup {
             if UpdaterController.isConfigured {
                 SettingsActionRowContent(
-                    title: "Check for Updates",
-                    buttonTitle: "Check",
+                    title: tr("Check for Updates"),
+                    buttonTitle: tr("Check"),
                     isEnabled: updater.canCheckForUpdates
                 ) {
                     updater.checkForUpdates()
@@ -79,7 +79,7 @@ struct AboutSettingsPage: View {
 
                 SettingsGroupDivider()
 
-                SettingsRowContent(title: "Automatically check for updates") {
+                SettingsRowContent(title: tr("Automatically check for updates")) {
                     FaceIDMacOSToggle(isOn: $updater.automaticallyChecksForUpdates)
                 }
 
@@ -87,8 +87,8 @@ struct AboutSettingsPage: View {
             }
 
             SettingsActionRowContent(
-                title: "Send Feedback",
-                buttonTitle: "Send"
+                title: tr("Send Feedback"),
+                buttonTitle: tr("Send")
             ) {
                 if let url = URL(string: "https://github.com/Amys040207/faceid_macos/issues") {
                     NSWorkspace.shared.open(url)
@@ -99,7 +99,7 @@ struct AboutSettingsPage: View {
 
     private var creditsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SettingsSectionTitle(text: "Credits")
+            SettingsSectionTitle(text: tr("Credits"))
             SettingsGroup {
                 ForEach(Array(Self.credits.enumerated()), id: \.element.name) { index, credit in
                     if index > 0 { SettingsGroupDivider() }
@@ -109,14 +109,14 @@ struct AboutSettingsPage: View {
         }
     }
 
-    private static let credits: [Credit] = [
-        Credit(name: "The Boring Notch", note: "For the notch window physics.", icon: "CreditBoringNotch",
+    private static var credits: [Credit] { [
+        Credit(name: "The Boring Notch", note: tr("For the notch window physics."), icon: "CreditBoringNotch",
                url: URL(string: "https://github.com/TheBoredTeam/boring.notch")!),
-        Credit(name: "InsightFace", note: "The ArcFace model doing the recognition.", icon: "CreditInsightFace",
+        Credit(name: "InsightFace", note: tr("The ArcFace model doing the recognition."), icon: "CreditInsightFace",
                url: URL(string: "https://github.com/deepinsight/insightface")!),
-        Credit(name: "Alcove", note: "Big design inspiration.", icon: "CreditAlcove",
+        Credit(name: "Alcove", note: tr("Big design inspiration."), icon: "CreditAlcove",
                url: URL(string: "https://tryalcove.com")!),
-    ]
+    ] }
 
     private func handleIconTap() {
         let now = Date()
@@ -212,7 +212,7 @@ private struct ClearAllDataPopup: View {
                     .foregroundStyle(SettingsMetrics.textPrimary)
                 // Broken by hand so the lines split evenly rather than
                 // leaving "all faceid_macos data?" to wrap wherever it falls.
-                Text("Are you sure you want\nto clear all faceid_macos data?")
+                Text(tr("Are you sure you want\nto clear all faceid_macos data?"))
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(SettingsMetrics.textPrimary)
                     .multilineTextAlignment(.center)
@@ -221,17 +221,17 @@ private struct ClearAllDataPopup: View {
             .padding(.top, 6)
 
             HStack(spacing: 8) {
-                ClearedDataTile(icon: SettingsTab.yourFace.icon, title: "Face data")
-                ClearedDataTile(icon: SettingsTab.password.icon, title: "Password")
-                ClearedDataTile(icon: SettingsTab.general.icon, title: "Settings")
+                ClearedDataTile(icon: SettingsTab.yourFace.icon, title: tr("Face data"))
+                ClearedDataTile(icon: SettingsTab.password.icon, title: tr("Password"))
+                ClearedDataTile(icon: SettingsTab.general.icon, title: tr("Settings"))
             }
             // Keeps the tiles one shared height whatever their labels.
             .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 10) {
-                popupButton("Go back", fill: SettingsMetrics.neutralButtonFill,
+                popupButton(tr("Go back"), fill: SettingsMetrics.neutralButtonFill,
                             foreground: SettingsMetrics.textPrimary, action: onCancel)
-                popupButton("Clear", fill: SettingsMetrics.destructiveFill,
+                popupButton(tr("Clear"), fill: SettingsMetrics.destructiveFill,
                             foreground: .white, action: onConfirm)
             }
         }

@@ -48,7 +48,7 @@ struct PlacesSettingsPage: View {
             AddLocationPopup(
                 name: $newLocationName,
                 radius: $newLocationRadius,
-                placeholder: "Location \(settings.trustedLocations.count + 1)",
+                placeholder: tr("Location %@", "\(settings.trustedLocations.count + 1)"),
                 isFinding: isFindingLocation,
                 error: locationError,
                 onConfirm: saveLocation
@@ -118,12 +118,12 @@ struct PlacesSettingsPage: View {
     private var introState: some View {
         SettingsIntroView(
             icon: "location.fill",
-            title: "Places",
-            subtitle: "Only use faceid_macos in trusted\nplaces or on trusted networks.",
+            title: tr("Places"),
+            subtitle: tr("Only use faceid_macos in trusted\nplaces or on trusted networks."),
             buttonTitle: introButtonTitle,
             isButtonEnabled: !isWaitingForPermission,
             warning: placesMonitor.isPermissionDenied
-                ? "faceid_macos needs Location access to see which Wi-Fi network you're on and where your Mac is. Turn it on in System Settings → Privacy & Security → Location Services."
+                ? tr("faceid_macos needs Location access to see which Wi-Fi network you're on and where your Mac is. Turn it on in System Settings → Privacy & Security → Location Services.")
                 : nil,
             action: placesMonitor.turnOn
         )
@@ -135,8 +135,8 @@ struct PlacesSettingsPage: View {
     }
 
     private var introButtonTitle: String {
-        if isWaitingForPermission { return "Waiting for permission…" }
-        return placesMonitor.isPermissionDenied ? "Open System Settings" : "Turn on"
+        if isWaitingForPermission { return tr("Waiting for permission…") }
+        return placesMonitor.isPermissionDenied ? tr("Open System Settings") : tr("Turn on")
     }
 
     // MARK: - On
@@ -150,7 +150,7 @@ struct PlacesSettingsPage: View {
             SettingsGroup {
                 statusRow
                 SettingsGroupDivider()
-                SettingsRowContent(title: "Only use faceid_macos in trusted places") {
+                SettingsRowContent(title: tr("Only use faceid_macos in trusted places")) {
                     FaceIDMacOSToggle(isOn: Binding(
                         get: { settings.placesEnabled },
                         set: { newValue in
@@ -159,17 +159,17 @@ struct PlacesSettingsPage: View {
                     ))
                 }
                 SettingsGroupDivider()
-                SettingsRowContent(title: "Indicate on lock screen") {
+                SettingsRowContent(title: tr("Indicate on lock screen")) {
                     FaceIDMacOSToggle(isOn: $settings.placesShowsLockScreenNotice)
                 }
             }
 
-            sectionHeader("Wi-Fi networks")
+            sectionHeader(tr("Wi-Fi networks"))
             networksGroup
 
             sectionHeader(
-                "Locations",
-                info: "Mac locations are estimated from nearby Wi-Fi, so they're only accurate to tens of metres."
+                tr("Locations"),
+                info: tr("Mac locations are estimated from nearby Wi-Fi, so they're only accurate to tens of metres.")
             )
             locationsGroup
         }
@@ -193,16 +193,16 @@ struct PlacesSettingsPage: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(FaceIDMacOSTheme.statusDenied)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Location access is off")
+                    Text(tr("Location access is off"))
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(SettingsMetrics.textPrimary)
-                    Text("faceid_macos is paused everywhere until Location access is turned back on.")
+                    Text(tr("faceid_macos is paused everywhere until Location access is turned back on."))
                         .font(.system(size: 12))
                         .foregroundStyle(SettingsMetrics.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
-                SettingsActionButton(title: "Open Settings", action: placesMonitor.openLocationSettings)
+                SettingsActionButton(title: tr("Open Settings"), action: placesMonitor.openLocationSettings)
             }
             .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
             .padding(.vertical, 10)
@@ -234,17 +234,17 @@ struct PlacesSettingsPage: View {
     private var statusPresentation: (icon: String, color: Color, text: String, detail: String?) {
         switch placesMonitor.gate {
         case .trusted(.network(let ssid)):
-            return ("checkmark.circle.fill", FaceIDMacOSTheme.statusGranted, "faceid_macos is active", ssid)
+            return ("checkmark.circle.fill", FaceIDMacOSTheme.statusGranted, tr("faceid_macos is active"), ssid)
         case .trusted(.location(let name)):
-            return ("checkmark.circle.fill", FaceIDMacOSTheme.statusGranted, "faceid_macos is active", name)
+            return ("checkmark.circle.fill", FaceIDMacOSTheme.statusGranted, tr("faceid_macos is active"), name)
         case .pending:
-            return ("ellipsis.circle.fill", SettingsMetrics.textTertiary, "Checking where this Mac is…", nil)
+            return ("ellipsis.circle.fill", SettingsMetrics.textTertiary, tr("Checking where this Mac is…"), nil)
         case .untrusted:
-            return ("pause.circle.fill", SettingsMetrics.textTertiary, "Paused", "Place not trusted")
+            return ("pause.circle.fill", SettingsMetrics.textTertiary, tr("Paused"), tr("Place not trusted"))
         case .noPermission:
-            return ("pause.circle.fill", FaceIDMacOSTheme.statusDenied, "Paused", "Location access off")
+            return ("pause.circle.fill", FaceIDMacOSTheme.statusDenied, tr("Paused"), tr("Location access off"))
         case .notRequired:
-            return ("checkmark.circle.fill", FaceIDMacOSTheme.statusGranted, "faceid_macos is active everywhere", nil)
+            return ("checkmark.circle.fill", FaceIDMacOSTheme.statusGranted, tr("faceid_macos is active everywhere"), nil)
         }
     }
 
@@ -257,7 +257,7 @@ struct PlacesSettingsPage: View {
                 VStack(spacing: 0) {
                     SettingsRowContent(
                         title: network.ssid,
-                        subtitle: network.ssid == placesMonitor.currentSSID ? "Connected" : nil
+                        subtitle: network.ssid == placesMonitor.currentSSID ? tr("Connected") : nil
                     ) {
                         removeButton { placesMonitor.removeNetwork(network) }
                     }
@@ -266,11 +266,11 @@ struct PlacesSettingsPage: View {
                 .transition(.collapseBlur)
             }
             SettingsRowContent(
-                title: "Add current network",
-                subtitle: placesMonitor.currentSSID ?? "Not connected to Wi-Fi"
+                title: tr("Add current network"),
+                subtitle: placesMonitor.currentSSID ?? tr("Not connected to Wi-Fi")
             ) {
                 SettingsActionButton(
-                    title: "Add",
+                    title: tr("Add"),
                     isEnabled: placesMonitor.canAddCurrentNetwork,
                     action: {
                         withAnimation(SettingsMetrics.rowTransitionAnimation) {
@@ -288,15 +288,15 @@ struct PlacesSettingsPage: View {
         SettingsGroup {
             ForEach(settings.trustedLocations) { location in
                 VStack(spacing: 0) {
-                    SettingsRowContent(title: location.name, subtitle: "Within \(location.radius.title)") {
+                    SettingsRowContent(title: location.name, subtitle: tr("Within %@", location.radius.title)) {
                         removeButton { placesMonitor.removeLocation(location) }
                     }
                     SettingsGroupDivider()
                 }
                 .transition(.collapseBlur)
             }
-            SettingsRowContent(title: "Add current location") {
-                SettingsActionButton(title: "Add", isEnabled: placesMonitor.isAuthorized) {
+            SettingsRowContent(title: tr("Add current location")) {
+                SettingsActionButton(title: tr("Add"), isEnabled: placesMonitor.isAuthorized) {
                     locationError = nil
                     withAnimation(SettingsMetrics.popupAnimation) { isAddingLocation = true }
                 }
@@ -344,8 +344,8 @@ struct PlacesSettingsPage: View {
                 .foregroundStyle(SettingsMetrics.textTertiary)
         }
         .buttonStyle(.plain)
-        .help("Remove")
-        .accessibilityLabel("Remove")
+        .help(tr("Remove"))
+        .accessibilityLabel(tr("Remove"))
     }
 }
 
@@ -368,7 +368,7 @@ private struct AddLocationPopup: View {
         VStack(spacing: 22) {
             VStack(spacing: 20) {
                 CurrentLocationDot()
-                Text("Add current location")
+                Text(tr("Add current location"))
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(SettingsMetrics.textPrimary)
             }
@@ -395,7 +395,7 @@ private struct AddLocationPopup: View {
             }
 
             SettingsGroup {
-                SettingsRowContent(title: "Name") {
+                SettingsRowContent(title: tr("Name")) {
                     TextField("", text: $name, prompt: Text(placeholder))
                         .textFieldStyle(.plain)
                         .multilineTextAlignment(.trailing)
@@ -405,7 +405,7 @@ private struct AddLocationPopup: View {
                         .onSubmit(onConfirm)
                 }
                 SettingsGroupDivider()
-                SettingsRowContent(title: "Within") {
+                SettingsRowContent(title: tr("Within")) {
                     SettingsMenuPickerPill(label: radius.title) {
                         ForEach(PlaceRadius.allCases) { option in
                             Button(option.title) { radius = option }
@@ -447,7 +447,7 @@ private struct AddLocationPopup: View {
                             // A light spinner, to sit on the blue.
                             .environment(\.colorScheme, .dark)
                     }
-                    Text(isFinding ? "Finding location…" : "Confirm")
+                    Text(isFinding ? tr("Finding location…") : tr("Confirm"))
                 }
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)

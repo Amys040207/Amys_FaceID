@@ -131,10 +131,9 @@ final class CameraManager: NSObject {
         }
 
         guard permission == .granted else {
-            errorMessage = "Camera access not granted (status: \(describe(status))). " +
-                (status == .restricted
-                    ? "macOS reports this as *restricted* — not a simple user denial. This usually means Screen Time content restrictions or an MDM/profile policy is blocking camera access for this app; toggling it in System Settings > Privacy & Security > Camera won't help until that restriction is lifted."
-                    : "Enable it in System Settings > Privacy & Security > Camera. If faceid_macos isn't listed there, quit the app, run `tccutil reset Camera com.amys040207.faceid-macos` in Terminal, then relaunch so macOS asks again.")
+            errorMessage = status == .restricted
+                ? tr("A Screen Time limit or a management profile is blocking the camera for this app.")
+                : tr("faceid_macos can't use the camera. Turn it on in System Settings → Privacy & Security → Camera.")
             return
         }
 
@@ -174,16 +173,6 @@ final class CameraManager: NSObject {
         currentFrame = nil
         lastFrameAt = nil
         sessionStartedAt = nil
-    }
-
-    private func describe(_ status: AVAuthorizationStatus) -> String {
-        switch status {
-        case .notDetermined: return "notDetermined"
-        case .restricted: return "restricted"
-        case .denied: return "denied"
-        case .authorized: return "authorized"
-        @unknown default: return "unknown(\(status.rawValue))"
-        }
     }
 
     private var isConfigured = false
@@ -232,7 +221,7 @@ final class CameraManager: NSObject {
             guard generation == runGeneration else { return }
             if let device, await reconcileDevice(device) { return }
             guard inputIsStale, attempt < deviceWaitAttempts else {
-                errorMessage = "No camera device found."
+                errorMessage = tr("No camera device found.")
                 return
             }
             attempt += 1
@@ -423,7 +412,7 @@ final class CameraManager: NSObject {
         guard recoveryAttempts < maxRecoveryAttempts else {
             guard watchdogTask != nil else { return }
             Self.log.error("Camera still not delivering frames after \(self.maxRecoveryAttempts) restarts (\(reason, privacy: .public)); giving up until the next start")
-            errorMessage = "The camera stopped responding. Try again, or quit and reopen faceid_macos."
+            errorMessage = tr("The camera stopped responding. Try again, or quit and reopen faceid_macos.")
             watchdogTask?.cancel()
             watchdogTask = nil
             return

@@ -47,7 +47,7 @@ final class POCController {
         sessionError = nil
         do {
             try await Task.detached(priority: .userInitiated) {
-                try await SecureCredentialManager.unlockSession(reason: "Authenticate to set up or use faceid_macos")
+                try await SecureCredentialManager.unlockSession(reason: tr("Authenticate to set up or use faceid_macos"))
             }.value
             isSessionUnlocked = true
         } catch {

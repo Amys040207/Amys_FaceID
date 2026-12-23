@@ -37,7 +37,7 @@ struct SessionLockButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(pocController.isSessionUnlocked ? "Turn faceid_macos off" : "Turn faceid_macos on")
+        .help(pocController.isSessionUnlocked ? tr("Turn faceid_macos off") : tr("Turn faceid_macos on"))
         // Only disabled mid-authentication — a tap then would double up the
         // Touch ID prompt or race the unresolved lock.
         .disabled(isUnlocking)
@@ -55,8 +55,8 @@ struct SessionLockButton: View {
     }
 
     private var label: String {
-        if pocController.isSessionUnlocked { return "Turned on" }
-        return isUnlocking ? "Authenticating…" : "Turned off"
+        if pocController.isSessionUnlocked { return tr("Turned on") }
+        return isUnlocking ? tr("Authenticating…") : tr("Turned off")
     }
 
     private func toggleSession() {

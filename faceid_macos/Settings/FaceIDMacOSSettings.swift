@@ -20,10 +20,10 @@ enum AutoLockInterval: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .never: return "Never"
-        case .sevenDays: return "7 days"
-        case .fourteenDays: return "14 days"
-        case .thirtyDays: return "30 days"
+        case .never: return tr("Never")
+        case .sevenDays: return tr("7 days")
+        case .fourteenDays: return tr("14 days")
+        case .thirtyDays: return tr("30 days")
         }
     }
 
@@ -54,9 +54,9 @@ enum UnlockAnimationStyle: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .none: return "None"
-        case .minimal: return "Minimal"
-        case .original: return "Original"
+        case .none: return tr("None")
+        case .minimal: return tr("Minimal")
+        case .original: return tr("Full")
         }
     }
 
@@ -80,9 +80,9 @@ enum UnlockTrigger: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .onWake: return "On wake"
-        case .onLock: return "On lock"
-        case .onSpace: return "On space"
+        case .onWake: return tr("On wake")
+        case .onLock: return tr("On lock")
+        case .onSpace: return tr("On space")
         }
     }
 
@@ -103,6 +103,10 @@ final class FaceIDMacOSSettings {
     private enum Key {
         static let isFaceUnlockEnabled = "FaceIDMacOSSettings.isFaceUnlockEnabled"
         static let fillsSystemPrompts = "FaceIDMacOSSettings.fillsSystemPrompts"
+        static let locksWhenAway = "FaceIDMacOSSettings.locksWhenAway"
+        static let awayMinutes = "FaceIDMacOSSettings.awayMinutes"
+        static let logsVisitors = "FaceIDMacOSSettings.logsVisitors"
+        static let photographsVisitors = "FaceIDMacOSSettings.photographsVisitors"
         static let matchThreshold = "FaceIDMacOSSettings.matchThreshold"
         static let livenessChecksEnabled = "FaceIDMacOSSettings.livenessChecksEnabled"
         static let livenessMode = "FaceIDMacOSSettings.livenessMode"
@@ -147,6 +151,22 @@ final class FaceIDMacOSSettings {
     /// Offers face recognition on macOS's own password dialogs — see `SystemPromptCoordinator`.
     var fillsSystemPrompts: Bool {
         didSet { defaults.set(fillsSystemPrompts, forKey: Key.fillsSystemPrompts) }
+    }
+    /// Locks the Mac when its owner has left — see `WalkAwayLocker`.
+    var locksWhenAway: Bool {
+        didSet { defaults.set(locksWhenAway, forKey: Key.locksWhenAway) }
+    }
+    /// Minutes without mouse or keyboard use before each look. One of `awayMinuteChoices`.
+    var awayMinutes: Int {
+        didSet { defaults.set(awayMinutes, forKey: Key.awayMinutes) }
+    }
+    static let awayMinuteChoices = [1, 2, 5, 10]
+    /// Remembers failed unlock attempts — see `VisitorLog`.
+    var logsVisitors: Bool {
+        didSet { defaults.set(logsVisitors, forKey: Key.logsVisitors) }
+    }
+    var photographsVisitors: Bool {
+        didSet { defaults.set(photographsVisitors, forKey: Key.photographsVisitors) }
     }
     var matchThreshold: Float {
         didSet { defaults.set(matchThreshold, forKey: Key.matchThreshold) }
@@ -344,6 +364,13 @@ final class FaceIDMacOSSettings {
         isFaceUnlockEnabled = defaults.object(forKey: Key.isFaceUnlockEnabled) as? Bool ?? true
         // Off by default: these dialogs grant admin rights, so using a face for them is opt-in.
         fillsSystemPrompts = defaults.object(forKey: Key.fillsSystemPrompts) as? Bool ?? false
+        // Off by default: every look turns the camera light on.
+        locksWhenAway = defaults.object(forKey: Key.locksWhenAway) as? Bool ?? false
+        awayMinutes = (defaults.object(forKey: Key.awayMinutes) as? Int)
+            .flatMap { Self.awayMinuteChoices.contains($0) ? $0 : nil } ?? 2
+        logsVisitors = defaults.object(forKey: Key.logsVisitors) as? Bool ?? true
+        // Off by default: these are photos of other people.
+        photographsVisitors = defaults.object(forKey: Key.photographsVisitors) as? Bool ?? false
         // Matches `MatchConfidenceLevel.standard` — see RecognitionSettingsPage.swift.
         matchThreshold = defaults.object(forKey: Key.matchThreshold) as? Float ?? 0.63
         livenessChecksEnabled = defaults.object(forKey: Key.livenessChecksEnabled) as? Bool ?? true

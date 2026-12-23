@@ -67,8 +67,8 @@ final class SessionAutoLocker {
         center.requestAuthorization(options: [.alert]) { granted, _ in
             guard granted else { return }
             let content = UNMutableNotificationContent()
-            content.title = "faceid_macos turned off"
-            content.body = "It locked after being idle. Click to turn it back on with Touch ID."
+            content.title = tr("faceid_macos turned off")
+            content.body = tr("It locked after being idle. Click to turn it back on with Touch ID.")
             center.add(UNNotificationRequest(identifier: noticeIdentifier, content: content, trigger: nil))
         }
     }

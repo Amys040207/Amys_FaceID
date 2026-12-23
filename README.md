@@ -45,7 +45,7 @@ There is no prebuilt download yet — see [Building from source](#building-from-
 
 | Permission | Why |
 |---|---|
-| **Camera** | To see your face. Frames are processed in memory and never written to disk. |
+| **Camera** | To see your face. Frames are processed in memory and never written to disk, unless you turn on photos of failed attempts. |
 | **Accessibility** | To type your password into the lock screen. |
 | **Touch ID** | Gates the key that encrypts your face data and password. |
 | **Location** | Optional. Only used by Trusted places to check where you are and which Wi-Fi you're on. |
@@ -64,9 +64,12 @@ There is no prebuilt download yet — see [Building from source](#building-from-
 | **Face unlock** | Triggers on wake, on lock, or on pressing space at the lock screen. Pick any combination. |
 | **Trusted places** | Only use faceid_macos at locations or on Wi-Fi networks you trust. Everywhere else it stays paused. |
 | **Multiple identities** | Enroll several people, or several versions of yourself — with glasses, a beard, different lighting. Toggle any of them off without deleting. |
+| **Lock when you leave** | Optional, off by default. After 1–10 minutes without mouse or keyboard use, takes a short look through the camera and locks the Mac if you're not there. The camera light turns on for each look. |
+| **Visitors** | Notes when a face couldn't unlock your Mac. Photos are optional and off by default. Encrypted on this Mac and deleted after 30 days. |
+| **Vietnamese and English** | Pick on the first screen, switch any time in Settings → General. |
 | **Liveness checks** | Watches for the motion and reflections that separate a real face from a photo. *Light* or *Heavy* strictness, or off. |
 | **System password dialogs** | Optional. Adds a “Use Face” button under macOS's own password dialogs. Nothing is scanned until you click it, and liveness checks are always on. Does not cover websites, other apps' logins or `sudo` in Terminal. |
-| **Notch UI** | A closed pill that expands into a scan animation with success and failure states. Hover to retry — or turn animations off entirely and faceid_macos stays invisible. |
+| **Notch UI** | A closed pill that expands into a little mochi: it looks at you while scanning, puts on glasses or a mask when you do, smiles when you're in and shakes its head at strangers. Hover to retry — or turn animations off entirely and faceid_macos stays invisible. |
 | **Camera & display** | Choose which camera to use, including external webcams, or different cameras for the built-in display vs. an external monitor. |
 | **Auto-locking sessions** | The Touch ID session re-locks itself after an idle period you choose, so an unattended Mac doesn't stay authorized forever. |
 | **Trackpad haptics** | Hovering over the notch will trigger haptics |
@@ -82,7 +85,7 @@ faceid_macos is designed to keep biometric data and credentials on-device.
 
 ### Face data
 
-faceid_macos never stores camera images. During enrollment, each captured face is converted into a **512-dimensional embedding** using an ArcFace-based Core ML model. The original frame is then discarded.
+faceid_macos never stores camera images, with one exception you have to turn on yourself: small photos of failed unlock attempts (Settings → Visitors), encrypted like everything else and deleted after 30 days. During enrollment, each captured face is converted into a **512-dimensional embedding** using an ArcFace-based Core ML model. The original frame is then discarded.
 
 Embeddings are stored locally and encrypted with **AES-GCM**.
 

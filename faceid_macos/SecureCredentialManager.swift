@@ -21,15 +21,15 @@ enum SecureCredentialError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .emptyPassword:
-            return "Password cannot be empty."
+            return tr("Password cannot be empty.")
         case .sessionLocked:
-            return "Session is locked. Authenticate with Touch ID before storing or using the password."
+            return tr("Session is locked. Authenticate with Touch ID before storing or using the password.")
         case .encryptionFailed:
-            return "Encryption failed."
+            return tr("Encryption failed.")
         case .decryptionFailed:
-            return "Decryption failed. The stored credential may be corrupted."
+            return tr("Decryption failed. The stored credential may be corrupted.")
         case .sessionKeyUnavailable:
-            return "faceid_macos's data was encrypted on another Mac (ex. before a migration or Time Machine restore) and can't be read here. Clear all data on the About page to set faceid_macos up again."
+            return tr("faceid_macos's data was encrypted on another Mac (ex. before a migration or Time Machine restore) and can't be read here. Clear all data on the About page to set faceid_macos up again.")
         }
     }
 }

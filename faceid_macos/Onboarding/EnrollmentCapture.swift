@@ -66,15 +66,15 @@ nonisolated enum EnrollmentPose: Int, CaseIterable, Sendable {
     /// Prompt shown when this sector is the one holding things up.
     var hint: String {
         switch self {
-        case .center: return "Look straight ahead"
-        case .left: return "Turn a little to the left"
-        case .topLeft: return "Look up and to the left"
-        case .top: return "Lift your chin a little"
-        case .topRight: return "Look up and to the right"
-        case .right: return "Turn a little to the right"
-        case .bottomRight: return "Look down and to the right"
-        case .bottom: return "Lower your chin a little"
-        case .bottomLeft: return "Look down and to the left"
+        case .center: return tr("Look straight ahead")
+        case .left: return tr("Turn a little to the left")
+        case .topLeft: return tr("Look up and to the left")
+        case .top: return tr("Lift your chin a little")
+        case .topRight: return tr("Look up and to the right")
+        case .right: return tr("Turn a little to the right")
+        case .bottomRight: return tr("Look down and to the right")
+        case .bottom: return tr("Lower your chin a little")
+        case .bottomLeft: return tr("Look down and to the left")
         }
     }
 }

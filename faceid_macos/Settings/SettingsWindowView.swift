@@ -134,8 +134,8 @@ struct SettingsWindowView: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .help("Refresh camera list")
-                .accessibilityLabel("Refresh camera list")
+                .help(tr("Refresh camera list"))
+                .accessibilityLabel(tr("Refresh camera list"))
             }
 
             // Only while Places is on — there's nothing to report otherwise.
@@ -263,6 +263,8 @@ private struct SettingsPageScroll: View {
                 )
             case .places:
                 PlacesSettingsPage(placesMonitor: environment.placesMonitor, pocController: environment.pocController)
+            case .visitors:
+                VisitorsSettingsPage(pocController: environment.pocController)
             case .about:
                 AboutSettingsPage(updater: environment.updater, environment: environment)
             case .debugFaceLab:

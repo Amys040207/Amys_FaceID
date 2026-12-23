@@ -2,14 +2,14 @@
 //  MinimalUnlockView.swift
 //  faceid_macos
 //
-//  Layout: [ lock ][ gap ][ video ]. For `.notch` the gap is the physical
+//  Layout: [ lock ][ gap ][ mochi ]. For `.notch` the gap is the physical
 //  cutout (nothing may be drawn there); for `.pill` it's just negative space.
 
 import SwiftUI
 
 struct MinimalUnlockView: View {
-    let media: ScanMedia
-    /// Owned by the caller (not derived from `media`) so the glyph and video can be offset from each other.
+    let mochi: MochiView
+    /// Owned by the caller (not derived from the mochi) so the two can be offset from each other.
     let isUnlocked: Bool
     /// Inset from the silhouette's left/right edges. The caller adds the
     /// notch's flare allowance into this where it applies.
@@ -17,7 +17,7 @@ struct MinimalUnlockView: View {
     var lockIconSize: CGFloat = NotchGeometry.minimalLockIconSize
     var mediaWidth: CGFloat = NotchGeometry.minimalMediaWidth
     var mediaVerticalInset: CGFloat = NotchGeometry.minimalMediaVerticalInset
-    /// Applied to the video only; defaults to identity so most callers can ignore it.
+    /// Applied to the mochi only; defaults to identity so most callers can ignore it.
     var pulseScale: CGFloat = 1
     var pulseOpacity: Double = 1
 
@@ -37,10 +37,10 @@ struct MinimalUnlockView: View {
 
             Spacer(minLength: 0)
 
-            ScanAnimationView(media: media)
+            mochi
                 .padding(.vertical, mediaVerticalInset)
                 .frame(width: mediaWidth)
-                // Scoped to the video alone — the lock icon on the left
+                // Scoped to the mochi alone — the lock icon on the left
                 // must stay steady while this breathes.
                 .scaleEffect(pulseScale)
                 .opacity(pulseOpacity)

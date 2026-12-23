@@ -42,7 +42,7 @@ struct SettingsInfoButton: View {
                 .foregroundStyle(style == .info ? SettingsMetrics.textTertiary : SettingsMetrics.cautionColor)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(style == .info ? "More information" : "Warning")
+        .accessibilityLabel(style == .info ? tr("More information") : tr("Warning"))
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             Text(text)
                 .font(.system(size: 12))
@@ -626,18 +626,17 @@ struct FaceIDMacOSOffStateView: View {
         if isDataUnreadable {
             SettingsIntroView(
                 icon: "lock.trianglebadge.exclamationmark.fill",
-                title: "faceid_macos can't read its data",
-                subtitle: "It was encrypted on another Mac, likely before a migration or Time Machine restore. "
-                    + "Clear all data to set faceid_macos up again.",
-                buttonTitle: "Clear all data",
+                title: tr("faceid_macos can't read its data"),
+                subtitle: tr("It was encrypted on another Mac, likely before a migration or Time Machine restore. Clear all data to set faceid_macos up again."),
+                buttonTitle: tr("Clear all data"),
                 action: { withAnimation(SettingsMetrics.popupAnimation) { isConfirmingClear = true } }
             )
             .clearAllDataPopup(isPresented: $isConfirmingClear)
         } else {
             SettingsIntroView(
                 icon: "lock.fill",
-                title: "faceid_macos is off",
-                buttonTitle: isUnlocking ? "Authenticating…" : "Turn on",
+                title: tr("faceid_macos is off"),
+                buttonTitle: isUnlocking ? tr("Authenticating…") : tr("Turn on"),
                 isButtonEnabled: !isUnlocking,
                 caption: error,
                 action: action
@@ -858,9 +857,9 @@ struct UnlockAnimationPicker: View {
 
     var body: some View {
         SettingsLabeledOptionRow(
-            title: "Style",
+            title: tr("Style"),
             icon: "wand.and.stars",
-            subtitle: "The animation that appears when unlocking your Mac"
+            subtitle: tr("The animation that appears when unlocking your Mac")
         ) {
             ForEach(UnlockAnimationStyle.selectableCases) { style in
                 SettingsOptionTile(
@@ -891,8 +890,7 @@ struct UnlockAnimationPicker: View {
 }
 
 /// A tile's artwork for one unlock animation style: a black pill (minimal) or
-/// rounded panel (original), each showing the real unlock animation's still
-/// frame. Shared by Settings' `UnlockAnimationPicker` and onboarding.
+/// rounded panel (original), each with the mochi in it. Shared by Settings' `UnlockAnimationPicker` and onboarding.
 struct UnlockAnimationStylePreview: View {
     let style: UnlockAnimationStyle
 
@@ -904,7 +902,7 @@ struct UnlockAnimationStylePreview: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer(minLength: 6)
-                UnlockStillThumbnail()
+                MochiView()
                     .frame(width: 18, height: 18)
             }
             .padding(.horizontal, 10)
@@ -912,30 +910,13 @@ struct UnlockAnimationStylePreview: View {
             .background(Color.black, in: Capsule(style: .continuous))
             .padding(.horizontal, 12)
         case .original:
-            VStack {
-            UnlockStillThumbnail()
-                .padding(10)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            // .padding(4)
-            .background(Color.black, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-            .frame(width: 50, height: 50)
-            .padding(.vertical, 10)
+            MochiView(showsFrame: true)
+                .padding(6)
+                .background(Color.black, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                .frame(width: 50, height: 50)
+                .padding(.vertical, 10)
         case .none:
             EmptyView()
-        }
-    }
-}
-
-private struct UnlockStillThumbnail: View {
-    var body: some View {
-        if let url = Bundle.main.url(forResource: "unlockstatic", withExtension: "png"),
-           let nsImage = NSImage(contentsOf: url) {
-            Image(nsImage: nsImage)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-        } else {
-            Color.clear
         }
     }
 }
@@ -949,9 +930,9 @@ struct LivenessModePicker: View {
 
     var body: some View {
         SettingsLabeledOptionRow(
-            title: "Strength",
+            title: tr("Strength"),
             icon: "shield.lefthalf.filled",
-            subtitle: "Light includes basic protection. Heavy requires you to blink or slightly move your head."
+            subtitle: tr("Light includes basic protection. Heavy requires you to blink or slightly move your head.")
         ) {
             ForEach(LivenessMode.allCases) { mode in
                 SettingsOptionTile(
@@ -990,7 +971,7 @@ struct UnlockTriggerPicker: View {
     var isEnabled: Bool = true
 
     var body: some View {
-        SettingsLabeledOptionRow(title: "Look for my face", icon: "bolt.fill", subtitle: "Pick one or more") {
+        SettingsLabeledOptionRow(title: tr("Look for my face"), icon: "bolt.fill", subtitle: tr("Pick one or more")) {
             UnlockTriggerTiles(
                 selection: $selection,
                 tileWidth: SettingsMetrics.triggerOptionPreviewSize.width

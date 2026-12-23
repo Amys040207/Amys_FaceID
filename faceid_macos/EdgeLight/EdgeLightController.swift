@@ -275,9 +275,9 @@ enum EdgeLightSensitivity: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .onlyVeryDark: return "Very dark"
-        case .standard: return "Default"
-        case .dimRooms: return "Dim"
+        case .onlyVeryDark: return tr("Very dark")
+        case .standard: return tr("Default")
+        case .dimRooms: return tr("Dim")
         }
     }
 

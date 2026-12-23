@@ -6,6 +6,7 @@
 //  angle jitter) against the real EnrollmentCapture and checks how long the ring takes to fill.
 //
 //      swiftc -O -parse-as-library -o /tmp/enrollment_selftest \
+//        faceid_macos/Localization.swift \
 //        faceid_macos/FaceEmbedder.swift \
 //        faceid_macos/Onboarding/EnrollmentCapture.swift \
 //        tools/enrollment_selftest.swift \

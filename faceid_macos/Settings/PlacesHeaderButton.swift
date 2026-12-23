@@ -38,7 +38,7 @@ struct PlacesHeaderButton: View {
         .buttonStyle(.plain)
         // Hugs its text instead of taking the width the header's Spacer offers.
         .fixedSize()
-        .help("Open Places settings")
+        .help(tr("Open Places settings"))
         .animation(SettingsMetrics.stateTransitionAnimation, value: placesMonitor.gate)
     }
 
@@ -59,9 +59,9 @@ struct PlacesHeaderButton: View {
         switch placesMonitor.gate {
         case .trusted(.network(let ssid)): return ssid
         case .trusted(.location(let name)): return name
-        case .pending: return "Checking…"
-        case .untrusted: return "Not trusted"
-        case .noPermission: return "Location off"
+        case .pending: return tr("Checking…")
+        case .untrusted: return tr("Not trusted")
+        case .noPermission: return tr("Location off")
         case .notRequired: return ""
         }
     }

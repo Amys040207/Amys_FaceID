@@ -24,8 +24,8 @@ nonisolated enum FaceRecognitionPipelineError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noFaceDetected: return "No face detected in frame."
-        case .alignmentFailed: return "Could not align the detected face."
+        case .noFaceDetected: return tr("No face detected in frame.")
+        case .alignmentFailed: return tr("Could not align the detected face.")
         }
     }
 }
@@ -127,6 +127,12 @@ final class FaceRecognitionPipeline {
     }
 }
 
+nonisolated struct FaceMatch: Sendable {
+    var identity: ScoredIdentity?
+    /// Only looked for when the ordinary comparison fails, so false says nothing about someone it did recognise.
+    var wearsMask = false
+}
+
 nonisolated struct ScoredIdentity {
     let identity: FaceIdentity
     /// Similarity against the identity's averaged template.
@@ -153,13 +159,15 @@ extension FaceRecognitionPipeline {
     /// Who this is, trying again as a masked face if the ordinary comparison finds nobody.
     nonisolated func match(
         _ result: FaceRecognitionResult, in frame: CGImage, against identities: [FaceIdentity], threshold: Float
-    ) async -> ScoredIdentity? {
-        if let match = bestMatch(in: score(result.embedding, against: identities), threshold: threshold) { return match }
+    ) async -> FaceMatch {
+        if let match = bestMatch(in: score(result.embedding, against: identities), threshold: threshold) {
+            return FaceMatch(identity: match, wearsMask: match.identity.isCoveredScan)
+        }
         let uncovered = identities.filter { !$0.isCoveredScan }
-        guard !uncovered.isEmpty else { return nil }
-        return await Task.detached(priority: .userInitiated) { [self] () -> ScoredIdentity? in
-            guard let embedding = try? CoveredFace.embedding(of: result.face, in: frame, using: embedder) else { return nil }
-            return bestMatch(in: score(embedding, against: uncovered), threshold: CoveredFace.threshold(forMatchThreshold: threshold))
+        return await Task.detached(priority: .userInitiated) { [self] () -> FaceMatch in
+            guard let embedding = try? CoveredFace.embedding(of: result.face, in: frame, using: embedder) else { return FaceMatch() }
+            let match = bestMatch(in: score(embedding, against: uncovered), threshold: CoveredFace.threshold(forMatchThreshold: threshold))
+            return FaceMatch(identity: match, wearsMask: true)
         }.value
     }
 

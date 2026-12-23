@@ -42,11 +42,11 @@ enum PlacesError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noPermission:
-            return "faceid_macos needs Location access to add a location."
+            return tr("faceid_macos needs Location access to add a location.")
         case .noFix:
-            return "Couldn't find this Mac's location. Make sure Wi-Fi is on and try again."
+            return tr("Couldn't find this Mac's location. Make sure Wi-Fi is on and try again.")
         case .inaccurate(let meters):
-            return "This Mac's location is only accurate to about \(meters) m right now. Choose a larger radius or try again."
+            return tr("This Mac's location is only accurate to about %@ m right now. Choose a larger radius or try again.", "\(meters)")
         }
     }
 }
@@ -192,7 +192,7 @@ final class PlacesMonitor {
         }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return TrustedLocation(
-            name: trimmed.isEmpty ? "Location \(FaceIDMacOSSettings.shared.trustedLocations.count + 1)" : trimmed,
+            name: trimmed.isEmpty ? tr("Location %@", "\(FaceIDMacOSSettings.shared.trustedLocations.count + 1)") : trimmed,
             latitude: fix.coordinate.latitude,
             longitude: fix.coordinate.longitude,
             radius: radius

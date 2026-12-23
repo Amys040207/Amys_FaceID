@@ -52,7 +52,7 @@ struct RecognitionSettingsPage: View {
         VStack(alignment: .leading, spacing: 20) {
             SettingsGroup {
                 SettingsOptionSliderRowContent(
-                    title: "Match confidence",
+                    title: tr("Match confidence"),
                     icon: "checkmark.seal.fill",
                     stepLabels: MatchConfidenceLevel.allCases.map(\.title),
                     index: matchConfidenceIndex,
@@ -62,7 +62,7 @@ struct RecognitionSettingsPage: View {
                 SettingsGroupDivider()
 
                 SettingsOptionSliderRowContent(
-                    title: "Detection distance",
+                    title: tr("Detection distance"),
                     icon: "ruler.fill",
                     stepLabels: DetectionDistanceLevel.allCases.map(\.title),
                     index: detectionDistanceIndex,
@@ -71,12 +71,12 @@ struct RecognitionSettingsPage: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                SettingsSectionTitle(text: "Liveness")
+                SettingsSectionTitle(text: tr("Liveness"))
                 SettingsGroup {
                     SettingsRowContent(
-                        title: "Liveness detection",
+                        title: tr("Liveness detection"),
                         icon: "eye.fill",
-                        subtitle: "Checks that you're a live person, not a photo. May increase unlock time.",
+                        subtitle: tr("Checks that you're a live person, not a photo. May increase unlock time."),
                         subtitleMaxWidth: SettingsMetrics.rowSubtitleMaxWidth
                     ) {
                         FaceIDMacOSToggle(isOn: $settings.livenessChecksEnabled)
@@ -91,23 +91,23 @@ struct RecognitionSettingsPage: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center) {
-                    SettingsSectionTitle(text: "Low light")
+                    SettingsSectionTitle(text: tr("Low light"))
                     edgeLightPreviewButton
                         .padding(.top, SettingsMetrics.sectionTitleVerticalPadding)
                         .padding(.trailing, SettingsMetrics.sectionTitleHorizontalInset)
                 }
                 SettingsGroup {
                     SettingsRowContent(
-                        title: "Edge light",
+                        title: tr("Edge light"),
                         icon: "lightbulb.max.fill",
-                        subtitle: "Glows around the screen edges when it's too dark to see your face.",
+                        subtitle: tr("Glows around the screen edges when it's too dark to see your face."),
                         subtitleMaxWidth: SettingsMetrics.rowSubtitleMaxWidth
                     ) {
                         FaceIDMacOSToggle(isOn: $settings.edgeLightEnabled)
                     }
                     SettingsGroupDivider()
                     SettingsOptionSliderRowContent(
-                        title: "Turn on when",
+                        title: tr("Turn on when"),
                         icon: "moon.fill",
                         stepLabels: EdgeLightSensitivity.allCases.map(\.title),
                         index: edgeLightSensitivityIndex,
@@ -167,8 +167,8 @@ struct RecognitionSettingsPage: View {
         }
         .buttonStyle(.plain)
         .disabled(isPreviewingEdgeLight)
-        .help("Preview edge light")
-        .accessibilityLabel("Preview edge light")
+        .help(tr("Preview edge light"))
+        .accessibilityLabel(tr("Preview edge light"))
     }
 
     private func previewEdgeLight() {
@@ -199,9 +199,9 @@ private enum MatchConfidenceLevel: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .lessStrict: return "Less strict"
-        case .standard: return "Default"
-        case .moreStrict: return "More strict"
+        case .lessStrict: return tr("Less strict")
+        case .standard: return tr("Default")
+        case .moreStrict: return tr("More strict")
         }
     }
 
@@ -236,10 +236,10 @@ private enum DetectionDistanceLevel: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .close: return "Close"
-        case .standard: return "Default"
-        case .far: return "Far"
-        case .farther: return "Farther"
+        case .close: return tr("Near")
+        case .standard: return tr("Default")
+        case .far: return tr("Far")
+        case .farther: return tr("Farther")
         }
     }
 
