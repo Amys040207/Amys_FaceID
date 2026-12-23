@@ -16,6 +16,8 @@ struct FaceSample: Codable, Equatable {
     let capturedAt: Date
     /// Vision's capture-quality score (0...1), or nil if unavailable.
     let quality: Float?
+    /// Whether a mask was worn. Nil for samples saved before this was recorded.
+    var isCovered: Bool?
 }
 
 extension FaceSample {
@@ -82,6 +84,13 @@ struct FaceIdentity: Codable, Identifiable, Equatable {
     /// The single vector actually compared against at recognition time.
     nonisolated var template: [Float]? {
         FaceEmbedding.average(samples.map(\.embedding))
+    }
+
+    /// Scanned with a mask on. Two masked strangers look alike, so such a scan only ever counts at the full match
+    /// threshold, never at the lower one for covered faces.
+    nonisolated var isCoveredScan: Bool {
+        FaceLook.look(ofName: name)?.coversMouth == true
+            || samples.count { $0.isCovered == true } * 2 > samples.count
     }
 
     /// True if samples came from a different embedder than the one currently active — should prompt re-enrollment.
@@ -161,11 +170,11 @@ final class FaceEnrollmentStore {
     /// Adds one captured sample to `name`'s identity (creating it if new). Existing samples from a different embedder
     /// are discarded first, since mixing them would corrupt the template.
     @discardableResult
-    func addSample(name: String, embedding: [Float], embedder: FaceEmbedder, pose: String? = nil, quality: Float? = nil) throws -> Bool {
+    func addSample(name: String, embedding: [Float], embedder: FaceEmbedder, pose: String? = nil, quality: Float? = nil, isCovered: Bool? = nil) throws -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
 
-        let sample = FaceSample(embedding: embedding, pose: pose, capturedAt: Date(), quality: quality)
+        let sample = FaceSample(embedding: embedding, pose: pose, capturedAt: Date(), quality: quality, isCovered: isCovered)
 
         if let index = identities.firstIndex(where: { $0.name == trimmed }) {
             if identities[index].modelIdentifier != embedder.modelIdentifier {

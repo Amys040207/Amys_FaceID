@@ -201,7 +201,8 @@ final class FaceLabController {
                 name: trimmedName,
                 embedding: result.embedding,
                 embedder: pipeline.embedder,
-                quality: result.quality
+                quality: result.quality,
+                isCovered: pipeline.isCovered(result)
             )
             log("Captured sample for \"\(trimmedName)\" (\(result.embedding.count)-dim, \(result.alignmentTier.rawValue), quality \(Self.qualityLabel(result.quality))).")
         } catch {

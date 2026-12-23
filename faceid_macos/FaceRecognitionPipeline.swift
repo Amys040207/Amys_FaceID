@@ -150,6 +150,24 @@ extension FaceRecognitionPipeline {
         }.sorted { $0.centroidSimilarity > $1.centroidSimilarity }
     }
 
+    /// Who this is, trying again as a masked face if the ordinary comparison finds nobody.
+    nonisolated func match(
+        _ result: FaceRecognitionResult, in frame: CGImage, against identities: [FaceIdentity], threshold: Float
+    ) async -> ScoredIdentity? {
+        if let match = bestMatch(in: score(result.embedding, against: identities), threshold: threshold) { return match }
+        let uncovered = identities.filter { !$0.isCoveredScan }
+        guard !uncovered.isEmpty else { return nil }
+        return await Task.detached(priority: .userInitiated) { [self] () -> ScoredIdentity? in
+            guard let embedding = try? CoveredFace.embedding(of: result.face, in: frame, using: embedder) else { return nil }
+            return bestMatch(in: score(embedding, against: uncovered), threshold: CoveredFace.threshold(forMatchThreshold: threshold))
+        }.value
+    }
+
+    /// Whether a mask was worn in an already recognised frame, recorded with every enrolled sample.
+    nonisolated func isCovered(_ result: FaceRecognitionResult) -> Bool {
+        (try? CoveredFace.isCovered(result.alignedImage, embedding: result.embedding, using: embedder)) ?? false
+    }
+
     /// Shared by Face Lab and FaceUnlockCoordinator so tuning stays consistent. No runner-up margin check: the same person can be enrolled multiple times under different appearances, so two of their own profiles legitimately score close together — a margin check can't tell that apart from two different people colliding.
     nonisolated func bestMatch(in scored: [ScoredIdentity], threshold: Float) -> ScoredIdentity? {
         guard let first = scored.first, !first.identity.isStale(comparedTo: embedder) else { return nil }

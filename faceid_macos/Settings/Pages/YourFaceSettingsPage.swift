@@ -183,7 +183,7 @@ struct YourFaceSettingsPage: View {
                         .foregroundStyle(SettingsMetrics.textSecondary)
                 }
 
-                Text("Wear glasses or a mask? Scan each way you wear them. Use + to add another person.")
+                Text("Your Mac also tries to recognise you in glasses or a mask. If it often misses, scan yourself wearing them. Use + to add another person.")
                     .font(.system(size: 12))
                     .foregroundStyle(SettingsMetrics.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)

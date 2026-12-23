@@ -8,7 +8,7 @@
 
 import Foundation
 
-enum FaceLook: String, CaseIterable, Identifiable {
+nonisolated enum FaceLook: String, CaseIterable, Identifiable {
     case glasses
     case mask
     case glassesAndMask = "glasses + mask"

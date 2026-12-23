@@ -93,6 +93,8 @@ nonisolated struct EnrollmentCapture: Sendable {
         /// Head pose at capture — center samples' angles become the neutral pose.
         let yaw: Float
         let pitch: Float
+        /// Whether a mask was worn.
+        var isCovered = false
     }
 
     // MARK: - Tuning

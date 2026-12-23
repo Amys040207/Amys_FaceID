@@ -167,8 +167,10 @@ final class SystemPromptCoordinator {
             case .pending: break
             }
 
-            let scored = pipeline.score(result.embedding, against: FaceEnrollmentStore.shared.activeIdentities)
-            if pipeline.bestMatch(in: scored, threshold: faceUnlock.matchThreshold) != nil {
+            let matched = await pipeline.match(
+                result, in: frame.image, against: FaceEnrollmentStore.shared.activeIdentities, threshold: faceUnlock.matchThreshold
+            )
+            if matched != nil {
                 wrongFaceSince = nil
                 if isLive { return canOffer ? nil : "Not available right now" }
             } else {

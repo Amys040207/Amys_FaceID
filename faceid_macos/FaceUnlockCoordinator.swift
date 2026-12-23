@@ -471,8 +471,9 @@ final class FaceUnlockCoordinator {
             }
 
             // `activeIdentities`, not `identities`: someone switched off on the Your Face page stays enrolled but must not unlock.
-            let scored = pipeline.score(result.embedding, against: FaceEnrollmentStore.shared.activeIdentities)
-            let matched = pipeline.bestMatch(in: scored, threshold: matchThreshold)
+            let matched = await pipeline.match(
+                result, in: frame.image, against: FaceEnrollmentStore.shared.activeIdentities, threshold: matchThreshold
+            )
 
             if let matched {
                 wrongFaceStartedAt = nil

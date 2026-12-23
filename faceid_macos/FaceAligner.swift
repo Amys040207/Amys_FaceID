@@ -55,6 +55,21 @@ nonisolated enum FaceAligner {
         return AlignedFace(image: resized, tier: .paddedCrop)
     }
 
+    /// For a covered nose and mouth, where the usual alignment is off. `nil` when the landmarks don't look like a face:
+    /// a mask sometimes makes Vision put the eyes on the forehead or on the mask itself.
+    static func alignByEyes(_ face: DetectedFace, from image: CGImage) -> CGImage? {
+        let imageSize = CGSize(width: image.width, height: image.height)
+        guard let landmarks = face.landmarks, let points = fivePoints(from: landmarks, imageSize: imageSize),
+              let transform = LandmarkGeometry.solveSimilarityTransform(from: points, to: referencePoints) else { return nil }
+        let eyeDistance = hypot(points[1].x - points[0].x, points[1].y - points[0].y) / face.boundingBox.width
+        let squaredError = zip(points, referencePoints).map { point, reference in
+            let placed = point.applying(transform)
+            return pow(placed.x - reference.x, 2) + pow(placed.y - reference.y, 2)
+        }.reduce(0, +) / CGFloat(points.count)
+        guard (0.3...0.6).contains(eyeDistance), squaredError.squareRoot() < 6 else { return nil }
+        return warp(image, sourcePoints: Array(points[0...1]), destinationPoints: eyeReferencePoints)
+    }
+
     // MARK: - Landmark extraction
     //
     // Point/centroid/eye-center/transform math lives in `LandmarkGeometry`, shared with the liveness analyzer.

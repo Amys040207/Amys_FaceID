@@ -844,15 +844,18 @@ final class OnboardingController {
               let yaw = capture.yaw, let pitch = capture.pitch else { return }
 
         let pipeline = self.pipeline
-        let result = await Task.detached(priority: .userInitiated) { try? pipeline.recognize(face, in: image) }.value
+        let outcome = await Task.detached(priority: .userInitiated) { () -> (FaceRecognitionResult, Bool)? in
+            guard let result = try? pipeline.recognize(face, in: image) else { return nil }
+            return (result, pipeline.isCovered(result))
+        }.value
         // Only a 5-point alignment is reliably canonical; a 2-point/padded-crop fallback
         // isn't accepted toward enrollment.
-        guard step == .enroll, !enrollmentComplete, let result, result.alignmentTier == .fivePoint else { return }
+        guard step == .enroll, !enrollmentComplete, let (result, isCovered) = outcome, result.alignmentTier == .fivePoint else { return }
 
         let progressed = capture.add(
             EnrollmentCapture.Sample(
                 embedding: result.embedding, pose: pose, quality: result.quality,
-                capturedAt: Date(), yaw: yaw, pitch: pitch
+                capturedAt: Date(), yaw: yaw, pitch: pitch, isCovered: isCovered
             ),
             at: now
         )
@@ -954,7 +957,9 @@ final class OnboardingController {
 
     private var capturedSamples: [FaceSample] {
         capture.allSamples.map {
-            FaceSample(embedding: $0.embedding, pose: $0.pose.name, capturedAt: $0.capturedAt, quality: $0.quality)
+            FaceSample(
+                embedding: $0.embedding, pose: $0.pose.name, capturedAt: $0.capturedAt, quality: $0.quality, isCovered: $0.isCovered
+            )
         }
     }
 

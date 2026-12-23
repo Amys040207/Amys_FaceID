@@ -578,7 +578,7 @@ struct LooksStepView: View {
                 icon: "eyeglasses",
                 title: "Glasses or a mask?",
                 detail: controller.lookError
-                    ?? "Scan again with what you wear, so your Mac knows you every way. Put it on first, then choose it."
+                    ?? "Skip this and your Mac still tries to recognise you in them. For the best results, put yours on and scan it too."
             )
 
             Spacer(minLength: 2)
