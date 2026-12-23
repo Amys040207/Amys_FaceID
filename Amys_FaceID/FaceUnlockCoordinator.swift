@@ -340,6 +340,11 @@ final class FaceUnlockCoordinator {
             if showsUI {
                 NotchOverlayController.shared.finish(success: true)
             }
+        case .couldNotType:
+            statusMessage = pocController.statusMessage
+            if showsUI {
+                NotchOverlayController.shared.finish(success: false)
+            }
         case .consistentlyWrongFace(let face):
             VisitorLog.shared.record(.notRecognized, face: face)
             statusMessage = "Face not recognized."
@@ -391,6 +396,8 @@ final class FaceUnlockCoordinator {
 
     private enum ScanOutcome {
         case matched
+        /// The right face, but the password couldn't be typed: Accessibility was switched off, say.
+        case couldNotType
         /// Carries a crop of the face, for the visitor log.
         case consistentlyWrongFace(CGImage?)
         /// A deny cue (glare, device rectangle) fired — actively rejected as a spoof regardless of match. Same failure path as `.consistentlyWrongFace`.
@@ -547,6 +554,13 @@ final class FaceUnlockCoordinator {
                 UnlockSound.armIfEnabled()
                 if !(await pocController.injectStoredPassword(requireAuthoritativeLock: true)) {
                     UnlockSound.disarm()
+                    // Still locked means nothing was typed. (Otherwise it was unlocked another way in the meantime.)
+                    if LockMonitor.isScreenActuallyLocked() {
+                        Self.log.notice("Couldn't type the password: \(self.pocController.statusMessage, privacy: .public)")
+                        suppressSpaceMonitorUntilUnlocked = false
+                        updateSpaceMonitor()
+                        return .couldNotType
+                    }
                 }
                 return .matched
             }

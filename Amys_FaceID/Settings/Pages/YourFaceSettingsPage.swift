@@ -88,8 +88,8 @@ struct YourFaceSettingsPage: View {
             Button(tr("Cancel"), role: .cancel) { identityPendingDeletion = nil }
         } message: { identity in
             Text(scannedLooks(of: identity)?.isEmpty == false
-                ? tr("\"%@\" will stop being recognized, along with their glasses and mask scans, until you enroll them again.", identity.name)
-                : tr("\"%@\" will stop being recognized until you enroll them again.", identity.name))
+                ? tr("\"%@\" will stop being recognized, along with their glasses and mask scans, until you enroll them again.", identity.displayName)
+                : tr("\"%@\" will stop being recognized until you enroll them again.", identity.displayName))
         }
     }
 
@@ -152,6 +152,7 @@ struct YourFaceSettingsPage: View {
                     canStartFlow: !enrollmentFlowIsRunning,
                     isEnabled: enabledBinding(for: identity),
                     scannedLooks: scannedLooks(of: identity),
+                    rename: { rename(identity, to: $0) },
                     recapture: { OnboardingController.startRecapture(of: identity) },
                     scanLook: { OnboardingController.startAddLook($0, for: identity) },
                     delete: { identityPendingDeletion = identity }
@@ -242,6 +243,15 @@ struct YourFaceSettingsPage: View {
         )
     }
 
+    private func rename(_ identity: FaceIdentity, to name: String) {
+        do {
+            try store.rename(identity.id, to: name)
+            writeError = nil
+        } catch {
+            writeError = error.localizedDescription
+        }
+    }
+
     private func delete(_ identity: FaceIdentity) {
         do {
             try store.delete(identity)
@@ -280,9 +290,14 @@ private struct IdentityCard: View {
     let canStartFlow: Bool
     @Binding var isEnabled: Bool
     let scannedLooks: Set<FaceLook>?
+    let rename: (String) -> Void
     let recapture: () -> Void
     let scanLook: (FaceLook) -> Void
     let delete: () -> Void
+
+    @State private var isRenaming = false
+    @State private var draftName = ""
+    @FocusState private var nameIsFocused: Bool
 
     private var poorCount: Int {
         identity.samples.filter { $0.qualityTier == .poor }.count
@@ -314,6 +329,7 @@ private struct IdentityCard: View {
                 HStack(spacing: 8) {
                     namePill
                     .padding(.leading, -2)
+                    renameButton
                     Spacer(minLength: 8)
                     AmysFaceIDToggle(isOn: $isEnabled)
                 }
@@ -331,7 +347,7 @@ private struct IdentityCard: View {
                             .disabled(!canStartFlow)
                             .opacity(canStartFlow ? 1 : 0.4)
                         PillIconButton(systemImage: "trash", action: delete)
-                            .help(tr("Delete %@", identity.name))
+                            .help(tr("Delete %@", identity.displayName))
                     }
                 }
                 // Dimmed rather than hidden while switched off: the person
@@ -379,12 +395,53 @@ private struct IdentityCard: View {
         }
     }
 
+    private var renameButton: some View {
+        let label = isRenaming ? tr("Save") : tr("Rename %@", identity.displayName)
+        return PillIconButton(systemImage: isRenaming ? "checkmark" : "pencil") {
+            if isRenaming { finishRenaming() } else { startRenaming() }
+        }
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
+    private func startRenaming() {
+        draftName = identity.displayName
+        isRenaming = true
+    }
+
+    /// Return, the tick and moving to another field all save; Escape doesn't.
+    private func finishRenaming() {
+        guard isRenaming else { return }
+        isRenaming = false
+        rename(draftName)
+    }
+
     private var namePill: some View {
-        Text(identity.name)
+        HStack(spacing: 6) {
+            // A look with a name of its own no longer says what was worn, so its mochi does.
+            if identity.nickname != nil, let look = FaceLook.look(ofName: identity.name) {
+                FaceLookIcon(look: look, isScanned: false, size: 20)
+                    .padding(.vertical, -3)
+            }
+            if isRenaming {
+                TextField(identity.name, text: $draftName)
+                    .textFieldStyle(.plain)
+                    .focused($nameIsFocused)
+                    .frame(width: 180)
+                    .onAppear { nameIsFocused = true }
+                    .onSubmit(finishRenaming)
+                    .onExitCommand { isRenaming = false }
+                    .onChange(of: nameIsFocused) { _, isFocused in
+                        if !isFocused { finishRenaming() }
+                    }
+            } else {
+                Text(identity.displayName)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+        }
             .font(SettingsMetrics.rowFont)
             .foregroundStyle(SettingsMetrics.textPrimary)
-            .lineLimit(1)
-            .truncationMode(.tail)
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
             .background(SettingsMetrics.neutralButtonFill)

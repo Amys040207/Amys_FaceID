@@ -68,7 +68,7 @@ No notch? It still works: the mochi shows up in a small pill.
 
 ## 📦 Install
 
-<p align="center"><a href="https://github.com/Amys040207/Amys_FaceID/releases/latest"><img alt="Download Amys_FaceID" src="https://img.shields.io/badge/Download%20Amys_FaceID-8a5cf0?style=for-the-badge&logo=apple&logoColor=white"></a></p>
+<p align="center"><a href="https://github.com/Amys040207/Amys_FaceID/releases/latest"><img alt="Download Amys_FaceID" src="docs/images/en-download.webp" width="407"></a></p>
 
 1. Get the `.dmg` from the [Releases page](https://github.com/Amys040207/Amys_FaceID/releases/latest), open it and drag **Amys_FaceID** to **Applications**.
 2. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.

@@ -45,6 +45,8 @@ extension FaceSample {
 struct FaceIdentity: Codable, Identifiable, Equatable {
     let id: UUID
     var name: String
+    /// What the user calls a look's scan. `name` still ties it to its person and says what was worn.
+    var nickname: String?
     var samples: [FaceSample]
     /// Which `FaceEmbedder.modelIdentifier` produced these samples — different models' embeddings live in unrelated
     /// vector spaces. See `isStale(comparedTo:)`.
@@ -78,12 +80,15 @@ struct FaceIdentity: Codable, Identifiable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
         name = try container.decode(String.self, forKey: .name)
+        nickname = try container.decodeIfPresent(String.self, forKey: .nickname)
         samples = try container.decode([FaceSample].self, forKey: .samples)
         modelIdentifier = try container.decode(String.self, forKey: .modelIdentifier)
         embeddingDimension = try container.decode(Int.self, forKey: .embeddingDimension)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
     }
+
+    var displayName: String { nickname ?? name }
 
     /// The single vector actually compared against at recognition time.
     nonisolated var template: [Float]? {
@@ -115,11 +120,17 @@ struct FaceIdentity: Codable, Identifiable, Equatable {
 
 enum FaceEnrollmentStoreError: LocalizedError {
     case storeUnreadable
+    case nameTaken(String)
+    case nameReserved
 
     var errorDescription: String? {
         switch self {
         case .storeUnreadable:
             return tr("Your enrolled faces couldn't be read, so nothing was saved — writing now would overwrite them.")
+        case .nameTaken(let name):
+            return tr("A face named \"%@\" is already enrolled.", name)
+        case .nameReserved:
+            return tr("That ending is used for glasses and mask scans. Pick another name.")
         }
     }
 }
@@ -228,14 +239,7 @@ final class FaceEnrollmentStore {
         var updated = identities
         let committed: FaceIdentity
         if let existingID, let index = updated.firstIndex(where: { $0.id == existingID }) {
-            // A person's looks are tied to them by name, so they follow a rename.
-            for look in FaceLook.allCases {
-                let oldName = look.name(for: updated[index].name)
-                for other in updated.indices where updated[other].name == oldName {
-                    updated[other].name = look.name(for: trimmed)
-                }
-            }
-            updated[index].name = trimmed
+            Self.setName(trimmed, at: index, in: &updated)
             updated[index].samples = samples
             updated[index].modelIdentifier = embedder.modelIdentifier
             updated[index].embeddingDimension = embedder.embeddingDimension
@@ -257,14 +261,49 @@ final class FaceEnrollmentStore {
         return committed
     }
 
+    /// Renames a person, or gives one of their looks a name of its own. A blank look name brings the original back.
+    func rename(_ identityID: UUID, to newName: String) throws {
+        guard let index = identities.firstIndex(where: { $0.id == identityID }) else { return }
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != identities[index].displayName else { return }
+        guard !nameIsTaken(trimmed, excluding: identityID) else { throw FaceEnrollmentStoreError.nameTaken(trimmed) }
+
+        let previous = identities
+        if FaceLook.look(ofName: identities[index].name) != nil {
+            identities[index].nickname = trimmed.isEmpty || trimmed == identities[index].name ? nil : trimmed
+        } else {
+            guard !trimmed.isEmpty else { return }
+            guard FaceLook.look(ofName: trimmed) == nil else { throw FaceEnrollmentStoreError.nameReserved }
+            Self.setName(trimmed, at: index, in: &identities)
+        }
+        do {
+            try persist()
+        } catch {
+            identities = previous
+            throw error
+        }
+    }
+
+    /// A person's looks are tied to them by name, so they follow a rename.
+    private static func setName(_ name: String, at index: Int, in identities: inout [FaceIdentity]) {
+        for look in FaceLook.allCases {
+            let oldName = look.name(for: identities[index].name)
+            for other in identities.indices where identities[other].name == oldName {
+                identities[other].name = look.name(for: name)
+            }
+        }
+        identities[index].name = name
+    }
+
     /// Case- and diacritic-insensitive, unlike `addSample`'s exact match: "alex"/"Alex"/"Álex" are one person to the
     /// user even though storage would treat them as separate identities. `excluding` lets a recapture keep its own name.
     func nameIsTaken(_ name: String, excluding id: UUID? = nil) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
-        return identities.contains {
-            $0.id != id
-                && $0.name.compare(trimmed, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        return identities.contains { identity in
+            identity.id != id && [identity.name, identity.displayName].contains {
+                $0.compare(trimmed, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+            }
         }
     }
 

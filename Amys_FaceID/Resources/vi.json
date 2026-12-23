@@ -304,5 +304,7 @@
 "Put your mask on\nand keep both eyes clear": "Đeo khẩu trang vào\nvà để lộ rõ hai mắt",
 "Scan this one again: masks are now recognised much better, and it only takes a few seconds.": "Hãy quét lại mục này: nhận diện khi đeo khẩu trang đã tốt hơn nhiều, và chỉ mất vài giây.",
 "This Mac has no Secure Enclave, so Amys_FaceID can't protect your password here.": "Máy này không có Secure Enclave nên Amys_FaceID không bảo vệ được mật khẩu của bạn.",
-"Scanned": "Đã quét"
+"Scanned": "Đã quét",
+"Rename %@": "Đổi tên %@",
+"That ending is used for glasses and mask scans. Pick another name.": "Đuôi tên này dành cho bản quét kính và khẩu trang. Bạn chọn tên khác nhé."
 }

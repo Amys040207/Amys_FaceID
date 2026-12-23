@@ -68,7 +68,7 @@ Mac không có tai thỏ vẫn dùng được: mochi hiện trong một viên th
 
 ## 📦 Cài đặt
 
-<p align="center"><a href="https://github.com/Amys040207/Amys_FaceID/releases/latest"><img alt="Tải Amys_FaceID" src="https://img.shields.io/badge/Tải%20Amys_FaceID-8a5cf0?style=for-the-badge&logo=apple&logoColor=white"></a></p>
+<p align="center"><a href="https://github.com/Amys040207/Amys_FaceID/releases/latest"><img alt="Tải Amys_FaceID" src="docs/images/vi-download.webp" width="320"></a></p>
 
 1. Tải file `.dmg` ở [trang Release](https://github.com/Amys040207/Amys_FaceID/releases/latest), mở ra rồi kéo **Amys_FaceID** vào **Applications**.
 2. Mở app. Nếu macOS chặn, vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật**, kéo xuống bấm **Vẫn mở**.
