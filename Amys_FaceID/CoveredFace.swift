@@ -41,11 +41,12 @@ nonisolated enum CoveredFace {
     /// so further away, so when the first try fails it looks again up close, with the box nudged and grown around the face.
     /// At a normal sitting distance that took usable faces from 107 to 151 of 171.
     static func reading(
-        of face: DetectedFace, in frame: CGImage, closeUp: () -> RenderedCrop?, using embedder: FaceEmbedder
+        of face: DetectedFace, in frame: CGImage, isFar: Bool = false, closeUp: () -> RenderedCrop?, using embedder: FaceEmbedder
     ) -> Reading? {
         guard embedder.requiresAlignment else { return nil }
         let whole = RenderedCrop(image: frame, workingRect: CGRect(x: 0, y: 0, width: frame.width, height: frame.height))
-        if let reading = reading(of: face, in: whole, using: embedder) { return reading }
+        // From far away the frame has too few pixels of the face, so only the close-up will do.
+        if !isFar, let reading = reading(of: face, in: whole, using: embedder) { return reading }
         guard let crop = closeUp(),
               let found = (try? FaceDetector.detectFaces(in: crop.image))?.max(by: { $0.boundingBox.width < $1.boundingBox.width }) else { return nil }
         if let reading = reading(of: found, in: crop, using: embedder) { return reading }

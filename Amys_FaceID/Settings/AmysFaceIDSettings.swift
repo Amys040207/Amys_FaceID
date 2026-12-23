@@ -112,6 +112,7 @@ final class AmysFaceIDSettings {
         static let livenessChecksEnabled = "FaceIDMacOSSettings.livenessChecksEnabled"
         static let livenessMode = "FaceIDMacOSSettings.livenessMode"
         static let minimumFaceWidth = "FaceIDMacOSSettings.minimumFaceWidth"
+        static let smallestFaceWidth = "FaceIDMacOSSettings.smallestFaceWidth"
         static let unlockAnimationStyle = "FaceIDMacOSSettings.unlockAnimationStyle"
         static let showUnlockAnimation = "FaceIDMacOSSettings.showUnlockAnimation"
         /// Legacy bool key — read once during migration, then ignored.
@@ -186,7 +187,7 @@ final class AmysFaceIDSettings {
     /// every change, since that's read from a background `nonisolated` context.
     var minimumFaceWidth: Float {
         didSet {
-            defaults.set(minimumFaceWidth, forKey: Key.minimumFaceWidth)
+            defaults.set(minimumFaceWidth, forKey: Key.smallestFaceWidth)
             FaceRecognitionPipeline.minimumProminentFaceWidth = minimumFaceWidth
         }
     }
@@ -381,7 +382,16 @@ final class AmysFaceIDSettings {
         livenessMode = defaults.string(forKey: Key.livenessMode)
             .flatMap(LivenessMode.init(rawValue:)) ?? .light
         // Matches `DetectionDistanceLevel.standard` — see RecognitionSettingsPage.swift.
-        minimumFaceWidth = defaults.object(forKey: Key.minimumFaceWidth) as? Float ?? 0.19
+        // The old key's levels all stopped within about a metre; whoever chose one keeps the same step of the slider.
+        let earlierWidth = defaults.object(forKey: Key.minimumFaceWidth) as? Float
+        let sameStep: Float
+        switch earlierWidth {
+        case let width? where width > 0.21: sameStep = 0.15
+        case let width? where width < 0.13: sameStep = 0.04
+        case let width? where width < 0.17: sameStep = 0.05
+        default: sameStep = 0.07
+        }
+        minimumFaceWidth = defaults.object(forKey: Key.smallestFaceWidth) as? Float ?? sameStep
 
         // Resolve the stored style first, `.none` included, then split it
         // into the pick + the on/off flag the UI now works in.

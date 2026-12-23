@@ -322,8 +322,8 @@ final class OnboardingController {
     // smallest face that still fills ArcFace's 112px aligned crop without upscaling.
     // Two thresholds (hysteresis) so the box shrinking slightly mid-turn can't flicker
     // the "move closer" prompt.
-    private let tooFarEnterWidth: Float = 0.14
-    private let tooFarExitWidth: Float = 0.155
+    private let tooFarEnterWidth: Float = 0.085
+    private let tooFarExitWidth: Float = 0.095
 
     /// Vision drops the face for the odd frame, mostly mid-turn. Gaps shorter than this are
     /// ignored so the ring doesn't blink off and motion tracking doesn't restart.
@@ -835,7 +835,7 @@ final class OnboardingController {
             capture.track(yaw: yaw, pitch: pitch, at: now)
             centerCorrection = centerCaptured || capture.isMasked ? nil : centerCorrectionDirection()
             hintedPose = capture.stalledPose(at: now)
-            await captureSample(of: face, in: image, at: now)
+            await captureSample(of: face, in: cameraFrame, at: now)
         }
     }
 
@@ -850,7 +850,7 @@ final class OnboardingController {
     /// Embeds this frame's face if it would help, and lights the ring when it does. The
     /// embedder only runs on frames worth keeping, which leaves the rest of the time to
     /// tracking the head — that's what keeps the ring in step with it.
-    private func captureSample(of face: DetectedFace, in image: CGImage, at now: ContinuousClock.Instant) async {
+    private func captureSample(of face: DetectedFace, in frame: CameraFrame, at now: ContinuousClock.Instant) async {
         // Detection above still ran; only capture is held back — during the title, and for
         // a moment after the camera appears.
         guard cameraRevealed, now >= captureReadyAt,
@@ -859,7 +859,7 @@ final class OnboardingController {
 
         let pipeline = self.pipeline
         if capture.isMasked {
-            let embedding = await Task.detached(priority: .userInitiated) { pipeline.maskedEmbedding(of: face, in: image) }.value
+            let embedding = await Task.detached(priority: .userInitiated) { pipeline.maskedEmbedding(of: face, in: frame) }.value
             guard step == .enroll, !enrollmentComplete, capture.isMasked else { return }
             guard let embedding else {
                 if now - maskSeenAt > .seconds(2) { isMaskUnseen = true }
@@ -874,7 +874,7 @@ final class OnboardingController {
             return
         }
         let outcome = await Task.detached(priority: .userInitiated) { () -> (FaceRecognitionResult, Bool)? in
-            guard let result = try? pipeline.recognize(face, in: image) else { return nil }
+            guard let result = try? pipeline.recognize(face, in: frame.image, camera: frame) else { return nil }
             return (result, pipeline.isCovered(result))
         }.value
         // Only a 5-point alignment is reliably canonical; a 2-point/padded-crop fallback

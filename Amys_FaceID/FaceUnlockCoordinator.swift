@@ -497,6 +497,7 @@ final class FaceUnlockCoordinator {
                     // Overrides everything, including a match and any confirmation that already happened.
                     lastOutcome = snapshot.decision.denialReason
                     Self.log.notice("Denied: \(snapshot.decision.denialReason ?? "", privacy: .public)")
+                    guard FaceRecognitionPipeline.isAtTheMac(result.face) else { return .noResolution }
                     return .spoofSuspected(FaceDetector.crop(result.face, from: frame.image, paddingFraction: 0.4))
                 case .confirmed(let cue):
                     livenessConfirmed = true
@@ -528,10 +529,13 @@ final class FaceUnlockCoordinator {
                 readyMatch = matched
             } else {
                 readyMatch = nil
-                if wrongFaceStartedAt == nil {
+                if !FaceRecognitionPipeline.isAtTheMac(result.face) {
+                    // Keeps looking until time runs out.
+                    wrongFaceStartedAt = nil
+                } else if wrongFaceStartedAt == nil {
                     wrongFaceStartedAt = .now
                 }
-                if ContinuousClock.now - wrongFaceStartedAt! >= wrongFaceGraceDuration {
+                if let wrongFaceStartedAt, ContinuousClock.now - wrongFaceStartedAt >= wrongFaceGraceDuration {
                     return .consistentlyWrongFace(FaceDetector.crop(result.face, from: frame.image, paddingFraction: 0.4))
                 }
             }

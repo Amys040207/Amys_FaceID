@@ -245,10 +245,11 @@ private enum DetectionDistanceLevel: Int, CaseIterable {
 
     var minimumFaceWidth: Float {
         switch self {
-        case .close: return 0.23
-        case .standard: return 0.19
-        case .far: return 0.15
-        case .farther: return 0.11
+        // Roughly 0.75, 1.6, 2.3 and 2.8 metres from a MacBook's camera.
+        case .close: return 0.15
+        case .standard: return 0.07
+        case .far: return 0.05
+        case .farther: return 0.04
         }
     }
 
