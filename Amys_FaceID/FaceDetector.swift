@@ -94,10 +94,19 @@ nonisolated enum FaceDetector {
 
     /// Glasses or sunglasses. On 1,000 labelled LFW faces this found 97% of the glasses and wrongly saw some on under 1%.
     static func wearsGlasses(_ face: DetectedFace, in image: CGImage) -> Bool {
+        sees(["eyeglasses", "sunglasses"], on: face, in: image, atLeast: 0.1)
+    }
+
+    /// Dark glasses, only when it's sure: it lowers the bar for a match (see `FaceRecognitionPipeline.sunglassesThreshold`).
+    static func wearsSunglasses(_ face: DetectedFace, in image: CGImage) -> Bool {
+        sees(["sunglasses"], on: face, in: image, atLeast: 0.5)
+    }
+
+    private static func sees(_ things: Set<String>, on face: DetectedFace, in image: CGImage, atLeast confidence: Float) -> Bool {
         guard let crop = crop(face, from: image) else { return false }
         let request = VNClassifyImageRequest()
         try? VNImageRequestHandler(cgImage: crop, options: [:]).perform([request])
-        return (request.results ?? []).contains { ["eyeglasses", "sunglasses"].contains($0.identifier) && $0.confidence >= 0.1 }
+        return (request.results ?? []).contains { things.contains($0.identifier) && $0.confidence >= confidence }
     }
 
     /// Crops `face` out of `image`, padding slightly around the detected box

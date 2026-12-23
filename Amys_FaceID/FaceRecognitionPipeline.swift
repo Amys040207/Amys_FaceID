@@ -17,6 +17,8 @@ nonisolated struct FaceRecognitionResult {
     let quality: Float?
     let face: DetectedFace
     let masked: MaskedFace
+    /// Slow, so only asked when it decides something.
+    let wearsSunglasses: @Sendable () -> Bool
 }
 
 nonisolated enum FaceRecognitionPipelineError: LocalizedError {
@@ -91,7 +93,10 @@ final class FaceRecognitionPipeline {
         }
 
         let embedding = try embedder.embedding(for: inputImage)
-        return FaceRecognitionResult(embedding: embedding, alignedImage: inputImage, alignmentTier: tier, quality: face.quality, face: face, masked: masked(face, in: frame, camera: camera))
+        return FaceRecognitionResult(
+            embedding: embedding, alignedImage: inputImage, alignmentTier: tier, quality: face.quality, face: face, masked: masked(face, in: frame, camera: camera),
+            wearsSunglasses: { FaceDetector.wearsSunglasses(face, in: frame) }
+        )
     }
 
     /// Runs the embedder once on a blank image so its one-time setup cost isn't paid mid-scan.
@@ -172,6 +177,13 @@ extension FaceRecognitionPipeline {
         }.sorted { $0.centroidSimilarity > $1.centroidSimilarity }
     }
 
+    /// Dark glasses hide the eyes, and people in them scored 0.4 to 0.6 against their own bare face: none of 23 real photos
+    /// reached the ordinary 0.63, about a third to half reach this (scanning in them does better). No stranger did, of 13,471 pairs (the closest was 0.28); with dark lenses
+    /// drawn on 4,000 other faces, about as many did as bare strangers do at 0.63 (4 and 5 of 2.2 million).
+    nonisolated static func sunglassesThreshold(forMatchThreshold threshold: Float) -> Float {
+        min(threshold, 0.5 + max(0, threshold - 0.63))
+    }
+
     /// Who this is, trying again as a masked face if the ordinary comparison finds nobody.
     nonisolated func match(
         _ result: FaceRecognitionResult, against identities: [FaceIdentity], threshold: Float
@@ -184,6 +196,11 @@ extension FaceRecognitionPipeline {
         let uncovered = identities.filter { !$0.isCoveredScan }
         let maskedScans = identities.filter(\.isEyeAlignedScan)
         return await Task.detached(priority: .userInitiated) { [self] () -> FaceMatch in
+            if let match = bestMatch(
+                in: score(result.embedding, against: uncovered), threshold: Self.sunglassesThreshold(forMatchThreshold: threshold)
+            ), result.wearsSunglasses() {
+                return FaceMatch(identity: match, closest: closest)
+            }
             guard let embedding = result.masked.reading?.embedding else { return FaceMatch(closest: closest) }
             let masked = score(embedding, against: maskedScans)
             let match = bestMatch(
@@ -198,7 +215,8 @@ extension FaceRecognitionPipeline {
     nonisolated func isKnown(_ embedding: [Float], masked: Bool, among identities: [FaceIdentity], threshold: Float) -> Bool {
         bestMatch(
             in: score(embedding, against: identities.filter { $0.isEyeAlignedScan == masked }),
-            threshold: masked ? CoveredFace.threshold(forMatchThreshold: threshold, maskedScan: true) : threshold
+            threshold: masked ? CoveredFace.threshold(forMatchThreshold: threshold, maskedScan: true)
+                : Self.sunglassesThreshold(forMatchThreshold: threshold)
         ) != nil
     }
 
