@@ -15,23 +15,56 @@ nonisolated enum LivenessFeatureExtractor {
     /// - Parameter frame: the full camera frame, not `result.alignedImage` (a tightly-cropped
     ///   112x112 warp with no room around the face for `DeviceBezelDetector` to see a device edge).
     static func extract(
-        from result: FaceRecognitionResult, frame: CGImage, faceCrop: RenderedCrop? = nil, timestamp: Date = Date()
+        from result: FaceRecognitionResult, frame: CGImage, faceCrop: RenderedCrop? = nil, timestamp: Date = Date(),
+        using embedder: FaceEmbedder, isKnownInMask: ([Float]) -> Bool = { _ in false }
     ) -> LivenessFrame {
-        extractWithGlareOverlay(from: result, frame: frame, faceCrop: faceCrop, timestamp: timestamp, renderOverlay: false).frame
+        extractWithGlareOverlay(
+            from: result, frame: frame, faceCrop: faceCrop, timestamp: timestamp, renderOverlay: false, using: embedder,
+            isKnownInMask: isKnownInMask
+        ).frame
     }
 
     /// `extract`, plus Face Lab's debug image of the region the glare cue measured (see `GlareCueExtractor.analyze`).
     static func extractWithGlareOverlay(
         from result: FaceRecognitionResult, frame: CGImage, faceCrop: RenderedCrop?,
-        timestamp: Date = Date(), renderOverlay: Bool = true
+        timestamp: Date = Date(), renderOverlay: Bool = true, using embedder: FaceEmbedder,
+        isKnownInMask: ([Float]) -> Bool = { _ in false }
     ) -> (frame: LivenessFrame, glareOverlay: CGImage?) {
         let face = result.face
         let deviceOverlap = DeviceBezelDetector.detect(in: frame, faceBoundingBox: face.boundingBox).faceOverlapFraction
         let glareResult = faceCrop.flatMap { crop in
-            GlareCueExtractor.analyze(faceCrop: crop.image, mask: glareMask(for: face, in: crop), renderOverlay: renderOverlay)
+            var mask = glareMask(for: face, in: crop)
+            let glare = GlareCueExtractor.analyze(faceCrop: crop.image, mask: mask, renderOverlay: renderOverlay)
+            // A pale mask and reflections on lenses look just like glare on a phone's glass. Only checked for when glare was
+            // seen, which is rare, so other frames cost nothing extra.
+            guard let sample = glare?.sample, LivenessCues.glareLevel(sample) >= LivenessTuning.default.glossLevel,
+                  let worn = wornArea(on: result, in: frame, crop: crop, using: embedder, isKnownInMask: isKnownInMask) else { return glare }
+            mask.worn = worn
+            return GlareCueExtractor.analyze(faceCrop: crop.image, mask: mask, renderOverlay: renderOverlay)
         }
         let livenessFrame = makeFrame(face: face, result: result, deviceOverlap: deviceOverlap, glare: glareResult?.sample, timestamp: timestamp)
         return (livenessFrame, glareResult?.overlay)
+    }
+
+    /// What a mask covers, with any glasses above it, or `nil` unless a mask is clearly there. Glasses alone
+    /// rarely set off the glare cue, so they get no such allowance.
+    static func wornArea(
+        on result: FaceRecognitionResult, in frame: CGImage, crop: RenderedCrop, using embedder: FaceEmbedder,
+        isKnownInMask: ([Float]) -> Bool = { _ in false }
+    ) -> GlareFaceMask.WornArea? {
+        let face = result.face
+        guard let landmarks = face.landmarks,
+              let leftEye = LandmarkGeometry.eyeCenter(pupil: landmarks.leftPupil, eye: landmarks.leftEye, imageSize: face.imageSize),
+              let rightEye = LandmarkGeometry.eyeCenter(pupil: landmarks.rightPupil, eye: landmarks.rightEye, imageSize: face.imageSize)
+        else { return nil }
+        let aligned = FaceAligner.alignByEyes(face, from: frame) ?? result.alignedImage
+        guard let embedding = try? embedder.embedding(for: aligned) else { return nil }
+        // Someone who scanned themselves in a mask and matches it now is sure enough at the ordinary level.
+        let similarity = isKnownInMask(embedding) ? CoveredFace.coveredSimilarity : CoveredFace.certainSimilarity
+        guard (try? CoveredFace.isCovered(aligned, embedding: embedding, using: embedder, atLeast: similarity)) == true else { return nil }
+        return .init(
+            eyes: [leftEye, rightEye].map(crop.cropPoint(fromWorking:)), hasGlasses: FaceDetector.wearsGlasses(face, in: frame)
+        )
     }
 
     /// The face oval the glare cue measures inside, in `crop`'s pixels. Landmarks give the real head shape; without

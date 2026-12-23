@@ -16,7 +16,9 @@ nonisolated enum CoveredFace {
     private static let baseThreshold: Float = 0.35
     private static let defaultMatchThreshold: Float = 0.63
     /// Drawing a mask over a face that already wears one barely changes its embedding; on a bare face it changes a lot.
-    private static let coveredSimilarity: Float = 0.7
+    static let coveredSimilarity: Float = 0.7
+    /// Sure enough of the mask to ignore its shine in the liveness check: glare across the mouth can pass for a mask at 0.7.
+    static let certainSimilarity: Float = 0.8
 
     /// The same, against a scan that was itself made with a mask on. Higher, since the mask makes everyone more alike: of
     /// 8,468 pairs of masked strangers the closest reached 0.43.
@@ -33,9 +35,9 @@ nonisolated enum CoveredFace {
         return try isCovered(image, embedding: embedding, using: embedder) ? embedding : nil
     }
 
-    static func isCovered(_ aligned: CGImage, embedding: [Float], using embedder: FaceEmbedder) throws -> Bool {
+    static func isCovered(_ aligned: CGImage, embedding: [Float], using embedder: FaceEmbedder, atLeast similarity: Float = coveredSimilarity) throws -> Bool {
         guard embedder.requiresAlignment, let masked = drawMask(on: aligned) else { return false }
-        return FaceEmbedding.cosineSimilarity(embedding, try embedder.embedding(for: masked)) >= coveredSimilarity
+        return FaceEmbedding.cosineSimilarity(embedding, try embedder.embedding(for: masked)) >= similarity
     }
 
     /// Paints a plain surgical mask on a canonically aligned face.

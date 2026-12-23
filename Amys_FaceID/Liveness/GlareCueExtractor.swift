@@ -127,6 +127,11 @@ nonisolated enum GlareCueExtractor {
                 let weight = mask.weight(x: cx, y: cy)
                 weights[index] = weight
                 totalWeight += weight
+                if weight > 0, let worn = mask.worn, worn.contains(x: cx, y: cy) {
+                    weights[index] = 0
+                    kind[index] = .excludedSpecular
+                    continue
+                }
 
                 let isSpecular = l >= specularLumaFloor
                     && abs(pixelCb) <= specularChromaTolerance && abs(pixelCr) <= specularChromaTolerance

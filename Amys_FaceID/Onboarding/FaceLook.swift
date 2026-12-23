@@ -6,7 +6,7 @@
 //  after its person ("Alex (mask)"), so matching is unchanged and a look can be switched off or deleted on its own.
 //
 
-import Foundation
+import SwiftUI
 
 nonisolated enum FaceLook: String, CaseIterable, Identifiable {
     case glasses
@@ -25,11 +25,12 @@ nonisolated enum FaceLook: String, CaseIterable, Identifiable {
         }
     }
 
-    var iconNames: [String] {
+    /// The app icon's mochi with this look on.
+    var imageName: String {
         switch self {
-        case .glasses: return ["eyeglasses"]
-        case .mask: return ["facemask.fill"]
-        case .glassesAndMask: return ["eyeglasses", "facemask.fill"]
+        case .glasses: return "LookGlasses"
+        case .mask: return "LookMask"
+        case .glassesAndMask: return "LookBoth"
         }
     }
 
@@ -49,5 +50,28 @@ nonisolated enum FaceLook: String, CaseIterable, Identifiable {
     /// The look a stored name stands for, or `nil` for someone's plain face.
     static func look(ofName name: String) -> FaceLook? {
         allCases.first { name.hasSuffix($0.suffix) }
+    }
+}
+
+/// The mochi wearing a look, with a green tick once that look has been scanned.
+struct FaceLookIcon: View {
+    let look: FaceLook
+    let isScanned: Bool
+    let size: CGFloat
+
+    var body: some View {
+        Image(look.imageName)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .overlay(alignment: .bottomTrailing) {
+                if isScanned {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: size * 0.42, weight: .bold))
+                        .foregroundStyle(.white, .green)
+                        .offset(x: size * 0.1, y: size * 0.04)
+                }
+            }
+            .accessibilityHidden(true)
     }
 }

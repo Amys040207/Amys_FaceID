@@ -149,10 +149,14 @@ final class SystemPromptCoordinator {
             lastFrameID = frame.id
             EdgeLightController.shared.showIfDark(frame.image, decider: &edgeLight)
             let previousBox = lastBox
+            let people = FaceEnrollmentStore.shared.activeIdentities
+            let threshold = faceUnlock.matchThreshold
             let outcome = await Task.detached(priority: .userInitiated) { () -> (FaceRecognitionResult, LivenessFrame)? in
                 guard let result = try? pipeline.recognize(in: frame.image, preferNear: previousBox) else { return nil }
                 let crop = CameraManager.renderCrop(from: frame, imageRect: result.face.boundingBox)
-                return (result, LivenessFeatureExtractor.extract(from: result, frame: frame.image, faceCrop: crop))
+                return (result, LivenessFeatureExtractor.extract(from: result, frame: frame.image, faceCrop: crop, using: pipeline.embedder) {
+                    pipeline.isKnownInMask($0, among: people, threshold: threshold)
+                })
             }.value
             guard let (result, livenessFrame) = outcome else {
                 // Whoever comes back into view has to prove they're live again.

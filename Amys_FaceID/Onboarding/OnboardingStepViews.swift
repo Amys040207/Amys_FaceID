@@ -623,11 +623,7 @@ struct LooksStepView: View {
                         action: { controller.scanLook(look) },
                         previewHeight: 56
                     ) {
-                        HStack(spacing: 6) {
-                            ForEach(isSaved ? ["checkmark"] : look.iconNames, id: \.self) { Image(systemName: $0) }
-                        }
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(isSaved ? AmysFaceIDTheme.accent : AmysFaceIDTheme.textPrimary)
+                        FaceLookIcon(look: look, isScanned: isSaved, size: 46)
                     }
                 }
             }

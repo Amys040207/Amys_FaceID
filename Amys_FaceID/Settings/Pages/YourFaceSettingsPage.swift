@@ -348,9 +348,11 @@ private struct IdentityCard: View {
                             let isScanned = scannedLooks.contains(look)
                             PillActionButton(
                                 title: look.title,
-                                icons: isScanned ? ["checkmark"] : look.iconNames,
+                                look: look,
+                                isScanned: isScanned,
                                 action: { scanLook(look) }
                             )
+                            .accessibilityValue(isScanned ? tr("Scanned") : "")
                             .help(isScanned ? tr("Scan again with it on") : tr("Put it on first, then click to scan"))
                         }
                     }
@@ -440,19 +442,20 @@ private struct QualityTickStrip: View {
 /// shouldn't read as the accent CTA.
 private struct PillActionButton: View {
     let title: String
-    var icons: [String] = []
+    var look: FaceLook?
+    var isScanned = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                ForEach(icons, id: \.self) { Image(systemName: $0) }
-                Text(title)
+                if let look { FaceLookIcon(look: look, isScanned: isScanned, size: 26) }
+                Text(title).fixedSize()
             }
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(SettingsMetrics.textPrimary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.horizontal, look == nil ? 12 : 10)
+                .padding(.vertical, look == nil ? 6 : 3)
                 .background(SettingsMetrics.neutralButtonFill)
                 .overlay(
                     Capsule().strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)

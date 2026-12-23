@@ -781,6 +781,19 @@ struct LivenessSelfTest {
         precondition(!denies(coolSide), "FAIL: an evenly cool-lit side of the face should not deny (sheen blob \(coolSide.sheenBlobFraction)).")
         print(String(format: "PASS: an evenly cool-lit side of the face does not deny (sheen blob %.3f).", coolSide.sheenBlobFraction))
 
+        // A pale surgical mask looks like a reflection until it's known to be one. The forehead stays watched.
+        let paleMask = (CGRect(x: 110, y: 200, width: 180, height: 130), (CGFloat(0.80), CGFloat(0.88), CGFloat(0.97)))
+        precondition(denies(sample("pale mask", syntheticCrop(patches: [paleMask]))), "FAIL: the mask should look like glare when nothing says it's a mask.")
+        var worn = mask
+        worn.worn = .init(eyes: [CGPoint(x: 165, y: 170), CGPoint(x: 235, y: 170)], hasGlasses: false)
+        guard let masked = GlareCueExtractor.extract(faceCrop: syntheticCrop(patches: [paleMask]), mask: worn),
+              let maskedGlare = GlareCueExtractor.extract(faceCrop: syntheticCrop(patches: [
+                  paleMask, (CGRect(x: 145, y: 95, width: 110, height: 26), (0.78, 0.72, 0.86)),
+              ]), mask: worn) else { fatalError("FAIL: extractor failed on the masked crops.") }
+        precondition(!denies(masked), "FAIL: a mask that is really worn should not deny (\(masked.sheenBlobFraction)).")
+        precondition(denies(maskedGlare), "FAIL: a reflection on the forehead above a mask should still deny (\(maskedGlare.sheenBlobFraction)).")
+        print("PASS: a worn mask is not glare, and a reflection above it still denies.")
+
         // Skin's own shine: a dozen small grayish highlights. Sheen-colored, but scattered, so no single region is big.
         let shineSpots = (0..<12).map { i -> (rect: CGRect, rgb: (CGFloat, CGFloat, CGFloat)) in
             (CGRect(x: 135 + CGFloat(i % 4) * 38, y: 110 + CGFloat(i / 4) * 70, width: 6, height: 6), (0.92, 0.9, 0.88))

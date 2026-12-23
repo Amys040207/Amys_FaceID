@@ -38,6 +38,28 @@ nonisolated struct GlareFaceMask: Equatable {
     /// Zero-weight holes inside the oval: the eyes and the open mouth. Eye whites and teeth are bright,
     /// colorless, and sharply bounded — every property the glare and sheen tests look for — on every live face.
     let exclusions: [Exclusion]
+    /// Parts hidden by a mask, and glasses worn with it, whose own shine says nothing about a screen. Not measured, but still counted
+    /// as part of the face, so a shiny forehead weighs no more than it does on a bare face.
+    var worn: WornArea?
+
+    /// Laid out from the eyes, since a mask makes the rest of the landmarks guesswork.
+    struct WornArea: Equatable {
+        let eyes: [CGPoint]
+        let hasGlasses: Bool
+
+        func contains(x: CGFloat, y: CGFloat) -> Bool {
+            guard eyes.count == 2 else { return false }
+            let (a, b) = eyes[0].x <= eyes[1].x ? (eyes[0], eyes[1]) : (eyes[1], eyes[0])
+            let distance = hypot(b.x - a.x, b.y - a.y)
+            guard distance > 0 else { return false }
+            let across = CGVector(dx: (b.x - a.x) / distance, dy: (b.y - a.y) / distance)
+            /// Distance below the eye line, in eye distances.
+            let below = (-(x - a.x) * across.dy + (y - a.y) * across.dx) / distance
+            if below > 0 { return true }
+            guard hasGlasses else { return false }
+            return eyes.contains { hypot(x - $0.x, y - $0.y) < distance * 0.5 }
+        }
+    }
 
     /// Axis-aligned elliptical hole; generous enough that eyelids and lashes around the eye fall inside it.
     struct Exclusion: Equatable {

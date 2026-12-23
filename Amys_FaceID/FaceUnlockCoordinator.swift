@@ -10,10 +10,12 @@
 import Foundation
 import CoreGraphics
 import Observation
+import os
 
 @Observable
 @MainActor
 final class FaceUnlockCoordinator {
+    private static let log = Logger(subsystem: "com.amys040207.faceid-macos", category: "unlock")
     private let pocController: POCController
     /// Places gate — when it says no, Face Unlock behaves as if switched off: no notch, no camera, nothing typed.
     let placesMonitor: PlacesMonitor
@@ -445,10 +447,14 @@ final class FaceUnlockCoordinator {
 
             let pipeline = self.pipeline
             let previousBoundingBox = lastFaceBoundingBox
+            let people = FaceEnrollmentStore.shared.activeIdentities
+            let threshold = matchThreshold
             let outcome = await Task.detached(priority: .userInitiated) { () -> (FaceRecognitionResult, LivenessFrame)? in
                 guard let result = try? pipeline.recognize(in: frame.image, preferNear: previousBoundingBox) else { return nil }
                 let faceCrop = CameraManager.renderCrop(from: frame, imageRect: result.face.boundingBox)
-                return (result, LivenessFeatureExtractor.extract(from: result, frame: frame.image, faceCrop: faceCrop))
+                return (result, LivenessFeatureExtractor.extract(from: result, frame: frame.image, faceCrop: faceCrop, using: pipeline.embedder) {
+                    pipeline.isKnownInMask($0, among: people, threshold: threshold)
+                })
             }.value
 
             guard let (result, livenessFrame) = outcome else {
@@ -479,6 +485,7 @@ final class FaceUnlockCoordinator {
                 case .denied:
                     // Overrides everything, including a match and any confirmation that already happened.
                     lastOutcome = snapshot.decision.denialReason
+                    Self.log.notice("Denied: \(snapshot.decision.denialReason ?? "", privacy: .public)")
                     return .spoofSuspected(FaceDetector.crop(result.face, from: frame.image, paddingFraction: 0.4))
                 case .confirmed(let cue):
                     livenessConfirmed = true
@@ -493,6 +500,9 @@ final class FaceUnlockCoordinator {
                 result, in: frame.image, against: FaceEnrollmentStore.shared.activeIdentities, threshold: matchThreshold
             )
             let matched = match.identity
+            if matched == nil {
+                Self.log.notice("No match: closest \(match.closest, privacy: .public), mask \(match.wearsMask, privacy: .public), looking away \(result.face.yaw ?? 0, privacy: .public)")
+            }
             maskSightings = match.wearsMask ? maskSightings + 1 : 0
             if requireOverlayScanning, match.wearsMask, matched != nil || maskSightings >= 2 {
                 NotchOverlayController.shared.putOn(.mask)

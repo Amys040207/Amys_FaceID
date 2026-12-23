@@ -131,6 +131,8 @@ nonisolated struct FaceMatch: Sendable {
     var identity: ScoredIdentity?
     /// Only looked for when the ordinary comparison fails, so false says nothing about someone it did recognise.
     var wearsMask = false
+    /// How close the nearest person came, for the log.
+    var closest: Float = 0
 }
 
 nonisolated struct ScoredIdentity {
@@ -160,19 +162,30 @@ extension FaceRecognitionPipeline {
     nonisolated func match(
         _ result: FaceRecognitionResult, in frame: CGImage, against identities: [FaceIdentity], threshold: Float
     ) async -> FaceMatch {
-        if let match = bestMatch(in: score(result.embedding, against: identities.filter { !$0.isEyeAlignedScan }), threshold: threshold) {
-            return FaceMatch(identity: match, wearsMask: match.identity.isCoveredScan)
+        let scored = score(result.embedding, against: identities.filter { !$0.isEyeAlignedScan })
+        let closest = scored.first?.centroidSimilarity ?? 0
+        if let match = bestMatch(in: scored, threshold: threshold) {
+            return FaceMatch(identity: match, wearsMask: match.identity.isCoveredScan, closest: closest)
         }
         let uncovered = identities.filter { !$0.isCoveredScan }
         let maskedScans = identities.filter(\.isEyeAlignedScan)
         return await Task.detached(priority: .userInitiated) { [self] () -> FaceMatch in
-            guard let embedding = try? CoveredFace.embedding(of: result.face, in: frame, using: embedder) else { return FaceMatch() }
+            guard let embedding = try? CoveredFace.embedding(of: result.face, in: frame, using: embedder) else { return FaceMatch(closest: closest) }
+            let masked = score(embedding, against: maskedScans)
             let match = bestMatch(
-                in: score(embedding, against: maskedScans),
+                in: masked,
                 threshold: CoveredFace.threshold(forMatchThreshold: threshold, maskedScan: true)
             ) ?? bestMatch(in: score(embedding, against: uncovered), threshold: CoveredFace.threshold(forMatchThreshold: threshold))
-            return FaceMatch(identity: match, wearsMask: true)
+            return FaceMatch(identity: match, wearsMask: true, closest: masked.first?.centroidSimilarity ?? closest)
         }.value
+    }
+
+    /// Whether an eye-aligned embedding belongs to someone who scanned themselves in a mask.
+    nonisolated func isKnownInMask(_ embedding: [Float], among identities: [FaceIdentity], threshold: Float) -> Bool {
+        bestMatch(
+            in: score(embedding, against: identities.filter(\.isEyeAlignedScan)),
+            threshold: CoveredFace.threshold(forMatchThreshold: threshold, maskedScan: true)
+        ) != nil
     }
 
     /// For scanning someone in a mask: `nil` until a mask is on and both eyes are clear.
