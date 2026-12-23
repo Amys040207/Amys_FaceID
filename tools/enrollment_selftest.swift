@@ -1,14 +1,14 @@
 //
 //  enrollment_selftest.swift
-//  faceid_macos (tools)
+//  Amys_FaceID (tools)
 //
 //  Offline, camera-free test for guided enrollment: replays head movements (with Vision-like
 //  angle jitter) against the real EnrollmentCapture and checks how long the ring takes to fill.
 //
 //      swiftc -O -parse-as-library -o /tmp/enrollment_selftest \
-//        faceid_macos/Localization.swift \
-//        faceid_macos/FaceEmbedder.swift \
-//        faceid_macos/Onboarding/EnrollmentCapture.swift \
+//        Amys_FaceID/Localization.swift \
+//        Amys_FaceID/FaceEmbedder.swift \
+//        Amys_FaceID/Onboarding/EnrollmentCapture.swift \
 //        tools/enrollment_selftest.swift \
 //      && /tmp/enrollment_selftest
 //

@@ -1,0 +1,72 @@
+//
+//  SettingsTab.swift
+//  Amys_FaceID
+//
+//  The sidebar's tab list. Debug-only Face Lab — the remaining live test
+//  harness, kept for ongoing tuning — is appended only once revealed.
+//
+
+import SwiftUI
+
+enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
+    case general
+    case yourFace
+    case password
+    case camera
+    case recognition
+    case places
+    case visitors
+    case about
+    case debugFaceLab
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: return tr("General")
+        case .yourFace: return tr("Face")
+        case .password: return tr("Password")
+        case .camera: return tr("Camera")
+        case .recognition: return tr("Recognition")
+        case .places: return tr("Places")
+        case .visitors: return tr("Visitors")
+        case .about: return tr("About")
+        case .debugFaceLab: return "Face Lab"
+        }
+    }
+
+    /// `.yourFace` uses the app's mochi.
+    /// Every other tab is a built-in symbol; see `SettingsTabIcon`.
+    var icon: SettingsTabIcon {
+        switch self {
+        case .general: return .system("gearshape.fill")
+        case .yourFace: return .asset(SettingsRowIcon.mochi)
+        case .password: return .system("lock.fill")
+        case .camera: return .system("video.fill")
+        case .recognition: return .system("sparkle")
+        case .places: return .system("location.fill")
+        case .visitors: return .system("person.fill.questionmark")
+        case .about: return .system("info.circle.fill")
+        case .debugFaceLab: return .system("flask")
+        }
+    }
+
+    /// Fill of the tab's badge in the sidebar.
+    var badgeColor: Color {
+        switch self {
+        case .general, .about, .debugFaceLab: return Color(nsColor: .systemGray)
+        case .yourFace: return Color(nsColor: .systemGreen)
+        case .password: return Color(nsColor: .systemBlue)
+        case .camera: return Color(nsColor: .systemPurple)
+        case .recognition: return Color(nsColor: .systemOrange)
+        case .places: return Color(nsColor: .systemTeal)
+        case .visitors: return Color(nsColor: .systemPink)
+        }
+    }
+
+    /// Tabs in sidebar order, minus `.debugFaceLab` unless it's been
+    /// unlocked this launch — see `AppEnvironment.isDebugSectionRevealed`.
+    static func visibleTabs(includingDebug: Bool) -> [SettingsTab] {
+        includingDebug ? allCases : allCases.filter { $0 != .debugFaceLab }
+    }
+}

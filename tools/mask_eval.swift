@@ -1,13 +1,13 @@
 //
 //  mask_eval.swift
-//  faceid_macos (tools)
+//  Amys_FaceID (tools)
 //
 //  Measures CoveredFace on photos: how often a masked person matches their uncovered scan, and how often a stranger does.
 //  Uses MFR2 (real masks, github.com/aqeelanwar/MaskTheFace) and LFW, neither of which is included here. Run from a
 //  folder that holds a compiled ArcFace.mlmodelc:
 //
-//      swiftc -O -parse-as-library -o mask_eval faceid_macos/{Localization,FaceEmbedder,ArcFaceEmbedder,FaceAligner,FaceDetector,CoveredFace}.swift \
-//        faceid_macos/Liveness/LandmarkGeometry.swift tools/mask_eval.swift
+//      swiftc -O -parse-as-library -o mask_eval Amys_FaceID/{Localization,FaceEmbedder,ArcFaceEmbedder,FaceAligner,FaceDetector,CoveredFace}.swift \
+//        Amys_FaceID/Liveness/LandmarkGeometry.swift tools/mask_eval.swift
 //      ./mask_eval path/to/mfr2 path/to/lfw_funneled
 //
 

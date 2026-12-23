@@ -1,4 +1,0 @@
-/* macOS shows these in its own permission dialogs, in the system's language. */
-NSCameraUsageDescription = "faceid_macos dùng camera ngay trên máy để nhận ra khuôn mặt bạn khi mở khoá, và để quét, xem trước khuôn mặt trong phần Cài đặt.";
-NSLocationUsageDescription = "faceid_macos chỉ dùng vị trí để biết bạn có đang ở nơi hoặc mạng Wi-Fi tin cậy hay không. Vị trí không rời khỏi máy này.";
-NSLocationWhenInUseUsageDescription = "faceid_macos chỉ dùng vị trí để biết bạn có đang ở nơi hoặc mạng Wi-Fi tin cậy hay không. Vị trí không rời khỏi máy này.";

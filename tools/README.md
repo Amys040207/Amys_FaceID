@@ -1,14 +1,14 @@
 # Converting ArcFace to Core ML
 
 `convert_arcface.py` turns InsightFace's official `w600k_mbf` ArcFace weights
-(ONNX) into `faceid_macos/Models/ArcFace.mlpackage`, ready for `ArcFaceEmbedder.swift`
+(ONNX) into `Amys_FaceID/Models/ArcFace.mlpackage`, ready for `ArcFaceEmbedder.swift`
 to load. Run this yourself — it downloads ~2GB of Python tooling (torch,
 coremltools) and ~13MB of model weights from InsightFace's own hosting.
 
 ## Run it
 
 ```bash
-cd faceid_macos
+cd Amys_FaceID
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r tools/requirements.txt
@@ -27,16 +27,16 @@ First run downloads the InsightFace `buffalo_s` model pack to
    that loads fine and returns plausible-looking garbage. If this check
    fails, the script exits with an error and **the model is not usable** —
    do not wire it in.
-3. Saves `faceid_macos/Models/ArcFace.mlpackage`.
+3. Saves `Amys_FaceID/Models/ArcFace.mlpackage`.
 
 Expect it to take a few minutes, mostly the one-time package installs.
 
 ## After it succeeds
 
-Add `faceid_macos/Models/ArcFace.mlpackage` to the Xcode project if it doesn't
-show up automatically (the `faceid_macos/` folder is a file-system-synchronized
+Add `Amys_FaceID/Models/ArcFace.mlpackage` to the Xcode project if it doesn't
+show up automatically (the `Amys_FaceID/` folder is a file-system-synchronized
 group, so it should auto-appear — if not, drag it into Xcode and make sure
-"Copy items if needed" + the `faceid_macos` target are checked).
+"Copy items if needed" + the `Amys_FaceID` target are checked).
 
 The model is committed to git (see the repo's `.gitignore` — only the
 *compiled* `.mlmodelc` is excluded, since that's derived from the

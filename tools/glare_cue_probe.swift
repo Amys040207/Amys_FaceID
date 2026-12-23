@@ -1,6 +1,6 @@
 //
 //  glare_cue_probe.swift
-//  faceid_macos (tools)
+//  Amys_FaceID (tools)
 //
 //  Standalone calibration probe for the gloss/glare cue
 //  (`GlareCue.swift` / `GlareCueExtractor.swift`): loads image files from
@@ -14,12 +14,12 @@
 //  Build and run:
 //
 //      swiftc -O -o /tmp/glare_cue_probe \
-//        faceid_macos/Liveness/GlareCue.swift \
-//        faceid_macos/Liveness/GlareCueExtractor.swift \
-//        faceid_macos/Liveness/LivenessCues.swift \
-//        faceid_macos/Liveness/LivenessScoring.swift \
-//        faceid_macos/Liveness/LandmarkGeometry.swift \
-//        faceid_macos/Liveness/GeometryLiveness.swift \
+//        Amys_FaceID/Liveness/GlareCue.swift \
+//        Amys_FaceID/Liveness/GlareCueExtractor.swift \
+//        Amys_FaceID/Liveness/LivenessCues.swift \
+//        Amys_FaceID/Liveness/LivenessScoring.swift \
+//        Amys_FaceID/Liveness/LandmarkGeometry.swift \
+//        Amys_FaceID/Liveness/GeometryLiveness.swift \
 //        tools/glare_cue_probe.swift \
 //      && /tmp/glare_cue_probe path/to/live1.jpg path/to/screen1.jpg ...
 //

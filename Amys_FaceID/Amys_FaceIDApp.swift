@@ -1,0 +1,692 @@
+//
+//  Amys_FaceIDApp.swift
+//  Amys_FaceID
+//
+//  Amys_FaceID by Amys James.
+//
+
+import SwiftUI
+import UserNotifications
+
+@main
+struct Amys_FaceIDApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    /// Only reliable way to reopen a `Window` scene once its `NSWindow` has fully closed.
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Scene {
+        settingsWindow
+    }
+
+    /// Suppressed so Settings doesn't appear on launch/restore. `openWindow` is captured here, not in `onAppear`, since the
+    /// window may never have appeared before the menu bar needs to open it.
+    private var settingsWindow: some Scene {
+        let open = openWindow
+        let delegate = appDelegate
+        DispatchQueue.main.async {
+            delegate.bindOpenWindowAction { open(id: "settings") }
+        }
+        return Window(tr("Amys_FaceID Settings"), id: "settings") {
+            SettingsWindowView(environment: appDelegate.environment)
+                .onAppear {
+                    delegate.bindOpenWindowAction { open(id: "settings") }
+                }
+        }
+        // Deliberately no `.windowResizability(.contentSize)`: it kept re-deriving the window size from the titlebar band,
+        // growing the window whenever that band's height changed. Size is set once by WindowConfiguringView instead.
+        //
+        // Creates the window at its final size from the start. WindowConfiguringView only applies the size a runloop after
+        // the window first draws, so without this the first frame showed SwiftUI's own guess (much wider, much shorter).
+        .defaultSize(SettingsMetrics.windowSize)
+        .windowStyle(.hiddenTitleBar)
+        .defaultPosition(.center)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotificationCenterDelegate {
+    /// Owns the long-lived controllers so every Settings page and the menu bar's session row share the same instances instead of
+    /// each spinning up its own camera/lock-monitor (see AppEnvironment.swift). Lives here rather than as `@State` because
+    /// `@NSApplicationDelegateAdaptor` constructs this delegate before the scene body runs, so it's always safe to read.
+    let environment = AppEnvironment()
+
+    /// Kept alive for the app's lifetime — a local variable would vanish (and the icon with it) once `applicationDidFinishLaunching` returns.
+    private var statusItem: NSStatusItem?
+    /// Keeps the menu bar dot in step with the session locking/unlocking.
+    private var sessionChangeObserver: NSObjectProtocol?
+    /// Non-clickable "Amys_FaceID is on/off" line. Kept separate from the action row below it so a row's text is never both the
+    /// current state and the thing clicking it would change.
+    private var statusTilesMenuItem: NSMenuItem?
+    /// Held so `menuNeedsUpdate` can refresh this row in place rather than rebuilding the whole menu.
+    private var sessionMenuItem: NSMenuItem?
+    /// Hidden unless a permission is missing — see `updateStatusItemForPermissions`.
+    private var permissionMenuItem: NSMenuItem?
+    private var settingsMenuItem: NSMenuItem?
+    private var quitMenuItem: NSMenuItem?
+    /// Bridges SwiftUI's `openWindow(\.settings)` action in from `Amys_FaceIDApp.body`, since this plain `NSObject` has no
+    /// `@Environment` of its own. Bound from the scene body (not `onAppear`) so it's ready before Settings has ever shown —
+    /// `NSApp.windows` stops containing the window once fully closed, so only `openWindow(id:)` can reliably re-create it.
+    var openSettingsWindowAction: (() -> Void)?
+
+    /// Reassigned on every scene rebuild so the (cheap) action never goes stale.
+    func bindOpenWindowAction(_ action: @escaping () -> Void) {
+        openSettingsWindowAction = action
+    }
+
+    /// Guards `environment.updater.start()` against running twice — reachable from two call sites, and Sparkle doesn't promise
+    /// starting an already-started `SPUUpdater` is a safe no-op.
+    private var hasStartedUpdater = false
+
+    /// Accessory before the Dock binds this launch to a persistent tile — starting `.regular` made the pinned icon bounce and
+    /// get replaced by a Recents tile the moment the Dock icon was later hidden/shown.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        AmysFaceIDSettings.shared.bindMenuBarVisibility { [weak self] isVisible in
+            self?.setMenuBarVisibility(isVisible)
+        }
+
+        // SwiftUI can flip the app back to `.regular` while installing scenes even with `.suppressed`; re-assert accessory.
+        NSApp.setActivationPolicy(.accessory)
+
+        environment.permissionMonitor.onMissingChanged = { [weak self] in
+            self?.updateStatusItemForPermissions()
+        }
+        environment.permissionMonitor.start()
+        environment.placesMonitor.onGateChanged = { [weak self] in
+            self?.updateStatusItemForPermissions()
+            self?.updateSessionMenuItem()
+        }
+
+        UNUserNotificationCenter.current().delegate = self
+
+        // Posted from whichever thread locked/unlocked the session (manual, auto-lock, screen lock), hence `queue: .main`.
+        sessionChangeObserver = NotificationCenter.default.addObserver(
+            forName: .secureCredentialSessionDidChange, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.updateStatusItemForPermissions()
+                self?.updateSessionMenuItem()
+                // The "turned off" notice is stale the moment Amys_FaceID is back on.
+                if SecureCredentialManager.isSessionUnlocked {
+                    UNUserNotificationCenter.current()
+                        .removeDeliveredNotifications(withIdentifiers: [SessionAutoLocker.noticeIdentifier])
+                }
+            }
+        }
+
+        // `object: nil` deliberately — the Settings window may not exist yet (SwiftUI creates scene content lazily), and this
+        // still matches it by identity in the handler below once it does close.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowWillClose(_:)),
+            name: NSWindow.willCloseNotification, object: nil
+        )
+
+        // Deferred until onboarding is done — Sparkle's own "Check for updates automatically?" consent alert fires the moment
+        // it starts on a fresh install, and starting unconditionally here used to pop it mid-onboarding.
+        if AmysFaceIDSettings.shared.hasCompletedOnboarding {
+            if AmysFaceIDSettings.shared.hasAcknowledgedSecurityNotice {
+                startUpdaterIfNeeded()
+                promptToUnlockSessionAtLaunch()
+            } else {
+                // Upgraded from a version before the notice existed — show it once, standalone.
+                presentPostUpdateSecurityNotice()
+            }
+        } else {
+            presentOnboardingGate()
+        }
+    }
+
+    /// Creates or removes the status item without changing whether the app is
+    /// running. This is deliberately separate from the Dock activation policy.
+    private func setMenuBarVisibility(_ isVisible: Bool) {
+        if isVisible {
+            installStatusItemIfNeeded()
+        } else if let statusItem {
+            NSStatusBar.system.removeStatusItem(statusItem)
+            self.statusItem = nil
+            sessionMenuItem = nil
+            statusTilesMenuItem = nil
+            permissionMenuItem = nil
+            settingsMenuItem = nil
+            quitMenuItem = nil
+        }
+    }
+
+    private func installStatusItemIfNeeded() {
+        guard statusItem == nil else { return }
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let menu = NSMenu()
+        // Refreshes `sessionMenuItem` right before the menu displays — see `menuNeedsUpdate` below.
+        menu.delegate = self
+
+        // Only visible while a permission is missing; sits above the session row so the problem is the first thing seen.
+        let permissionItem = NSMenuItem(title: "", action: #selector(openSettingsWindow), keyEquivalent: "")
+        permissionItem.target = self
+        permissionItem.isHidden = true
+        menu.addItem(permissionItem)
+        permissionMenuItem = permissionItem
+
+        // Custom view, not a title/image: AppKit greys out disabled rows (ignoring our colours) and didn't draw item images
+        // here. Two tiles — Amys_FaceID on/off (click toggles, like the row below) and, while Places is on, where this Mac is.
+        let tilesView = StatusTilesView()
+        tilesView.onToggleSession = { [weak self] in self?.toggleSession() }
+        let tilesRow = NSMenuItem()
+        tilesRow.view = tilesView
+        menu.addItem(tilesRow)
+        statusTilesMenuItem = tilesRow
+
+        let sessionItem = NSMenuItem(title: "", action: #selector(toggleSession), keyEquivalent: "")
+        sessionItem.target = self
+        menu.addItem(sessionItem)
+        sessionMenuItem = sessionItem
+
+        menu.addItem(.separator())
+
+        let settingsItem = NSMenuItem(title: tr("Settings"), action: #selector(openSettingsWindow), keyEquivalent: ",")
+        settingsItem.target = self
+        settingsMenuItem = settingsItem
+        settingsItem.image = NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: nil)
+        menu.addItem(settingsItem)
+
+        let quitItem = NSMenuItem(title: tr("Quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quitItem.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: nil)
+        menu.addItem(quitItem)
+        quitMenuItem = quitItem
+
+        item.menu = menu
+        statusItem = item
+
+        updateSessionMenuItem()
+        updateStatusItemForPermissions()
+    }
+
+    /// Awake normally; asleep while the session is locked (Amys_FaceID is off); a red dot (bottom right) while
+    /// Camera/Accessibility is missing. A missing permission also gets a tooltip and a menu row.
+    private func updateStatusItemForPermissions() {
+        guard let statusItem else { return }
+        let missing = environment.permissionMonitor.missing
+        let hasProblem = !missing.isEmpty
+        let isLocked = !SecureCredentialManager.isSessionUnlocked
+        // A missing permission outranks everything — it's the thing the user needs to act on. Off comes next: the Places
+        // arrow would be meaningless while Amys_FaceID isn't running at all.
+        let badge: MenuBarBadge
+        if hasProblem {
+            badge = .error
+        } else if isLocked {
+            badge = .off
+        } else {
+            switch environment.placesMonitor.gate {
+            case .notRequired: badge = .none
+            case .trusted: badge = .trustedPlace
+            // Anything short of a confirmed match — unknown network, just woke, no Location access — is "not here".
+            case .pending, .untrusted, .noPermission: badge = .awayFromTrustedPlace
+            }
+        }
+        statusItem.button?.image = Self.menuBarIcon(badge: badge)
+        // Paused by Places is expected, not a fault — tooltip only, no badge.
+        let isPausedByPlaces = !environment.placesMonitor.allowsUnlock
+        statusItem.button?.toolTip = hasProblem
+            ? Self.permissionSummary(missing)
+            : (isLocked ? tr("Amys_FaceID is off") : (isPausedByPlaces ? tr("Amys_FaceID is paused — not at a trusted place") : nil))
+
+        permissionMenuItem?.isHidden = !hasProblem
+        if hasProblem {
+            permissionMenuItem?.title = tr("%@ — Fix in Settings", Self.permissionSummary(missing))
+            permissionMenuItem?.image = NSImage(
+                systemSymbolName: "exclamationmark.triangle.fill",
+                accessibilityDescription: tr("Permission missing")
+            )
+        }
+    }
+
+    private static func permissionSummary(_ missing: [AmysFaceIDPermission]) -> String {
+        if missing.count > 1 { return tr("Amys_FaceID needs Camera and Accessibility access") }
+        return missing.first == .camera ? tr("Amys_FaceID needs Camera access") : tr("Amys_FaceID needs Accessibility access")
+    }
+
+    /// The app icon's mochi, in colour: awake while Amys_FaceID is on, asleep while it's off. Places adds an arrow and a
+    /// missing permission a red dot, both at the bottom right.
+    private static func menuBarIcon(badge: MenuBarBadge) -> NSImage? {
+        guard let mochi = NSImage(named: badge == .off ? "MenuMochiAsleep" : "MenuMochi") else { return nil }
+        let side: CGFloat = 22
+        let isBadged = badge != .none && badge != .off
+        // The handler re-runs on each draw, so `labelColor` follows the menu bar's current appearance.
+        let icon = NSImage(size: NSSize(width: side + (isBadged ? 4 : 0), height: side), flipped: false) { rect in
+            mochi.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+            guard isBadged else { return true }
+
+            let badgeSide: CGFloat = badge == .error ? 7 : 10
+            let badgeRect = NSRect(x: rect.maxX - badgeSide, y: rect.minY, width: badgeSide, height: badgeSide)
+            // Knock a ring out of the mochi so the badge reads as its own shape.
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            NSBezierPath(ovalIn: badgeRect.insetBy(dx: -1, dy: -1)).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+
+            guard badge != .error else {
+                NSColor.systemRed.setFill()
+                NSBezierPath(ovalIn: badgeRect).fill()
+                return true
+            }
+            let symbol = badge == .trustedPlace ? "location.fill" : "location.slash.fill"
+            let config = NSImage.SymbolConfiguration(pointSize: badgeSide, weight: .bold)
+                .applying(.init(paletteColors: [.labelColor]))
+            if let arrow = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config) {
+                let scale = min(badgeSide / arrow.size.width, badgeSide / arrow.size.height)
+                let size = NSSize(width: arrow.size.width * scale, height: arrow.size.height * scale)
+                arrow.draw(in: NSRect(
+                    x: badgeRect.midX - size.width / 2, y: badgeRect.midY - size.height / 2, width: size.width, height: size.height
+                ))
+            }
+            return true
+        }
+        icon.isTemplate = false
+        return icon
+    }
+
+    /// First-run gate: onboarding lives entirely in the notch, so this stays accessory. Called once at launch if onboarding
+    /// isn't done, and again from `revealSettingsWindow()` if the user reaches Settings mid-flow. Closing any main window here
+    /// is defense in depth against SwiftUI's `.suppressed` scene timing not being guaranteed.
+    private func presentOnboardingGate() {
+        for window in NSApp.windows where window.canBecomeMain {
+            window.close()
+        }
+        NSApp.setActivationPolicy(.accessory)
+        OnboardingController.startFlow(
+            resumingAt: AmysFaceIDSettings.shared.onboardingResumeStep,
+            onFirstRunComplete: { [weak self] in
+                // First time Settings should appear, which also brings the Dock icon back.
+                self?.revealSettingsWindow()
+                self?.startUpdaterIfNeeded()
+            }
+        )
+    }
+
+    /// One-time catch-up for users who completed onboarding before the security-notice step
+    /// existed
+    private func presentPostUpdateSecurityNotice() {
+        for window in NSApp.windows where window.canBecomeMain {
+            window.close()
+        }
+        NSApp.setActivationPolicy(.accessory)
+        guard NotchOverlayController.shared.phase != .onboarding else { return }
+        OnboardingController.startPostUpdateNotice { [weak self] in
+            self?.startUpdaterIfNeeded()
+            self?.promptToUnlockSessionAtLaunch()
+        }
+    }
+
+    /// The session key lives only in memory, so every launch (including launch at login after a restart) starts locked and
+    /// Amys_FaceID does nothing until the user authenticates. Asking right away spares them noticing it's off and finding the menu.
+    /// Skipped when there's nothing to protect yet, so this can never mint a key; cancelling just leaves Amys_FaceID off.
+    private func promptToUnlockSessionAtLaunch() {
+        guard !SecureCredentialManager.isSessionUnlocked, SecureCredentialManager.hasSessionEncryptedData else { return }
+        Task { await environment.pocController.unlockSession() }
+    }
+
+    /// Reachable from launch (onboarding already done) or from first-run completion — `hasStartedUpdater` collapses both into "exactly once."
+    private func startUpdaterIfNeeded() {
+        guard !hasStartedUpdater else { return }
+        hasStartedUpdater = true
+        environment.updater.start()
+    }
+
+    /// Hides the Dock icon once no `canBecomeMain` window is left (`revealSettingsWindow()` brings it back) — excludes non-main
+    /// windows like the lock-screen notch overlay, and backs off while Sparkle's update window is showing.
+    @objc private func windowWillClose(_ notification: Notification) {
+        guard let closingWindow = notification.object as? NSWindow, closingWindow.canBecomeMain else { return }
+        guard !environment.updater.isPresentingUpdateUI else { return }
+        let stillOpen = NSApp.windows.contains { $0 !== closingWindow && $0.canBecomeMain && $0.isVisible }
+        guard !stillOpen else { return }
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    /// Fires right before the menu opens — simpler than keeping an `NSMenuItem` reactively bound to `isSessionUnlocked`.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        environment.permissionMonitor.refresh()
+        updateSessionMenuItem()
+    }
+
+    /// "Amys_FaceID is on/off" is the status; the row below it is the verb. Phrased as on/off rather than "session locked/unlocked"
+    /// because that's what people actually notice (it stops/starts working). Reads `SecureCredentialManager` directly —
+    /// the source of truth — since some unlock paths bypass `POCController` and leave its flag stale.
+    private func updateSessionMenuItem() {
+        let isOn = SecureCredentialManager.isSessionUnlocked
+        let isPaused = isOn && !environment.placesMonitor.allowsUnlock
+
+        if let row = statusTilesMenuItem {
+            let session: StatusTilesView.SessionState = isPaused ? .paused : (isOn ? .on : .off)
+            let places = Self.placesMenuPresentation(for: environment.placesMonitor.gate)
+            (row.view as? StatusTilesView)?.update(session: session, places: places)
+        }
+
+        if let row = sessionMenuItem {
+            row.title = isOn ? tr("Turn Off") : tr("Turn On with Touch ID…")
+            row.image = nil
+        }
+        // The language may have changed since the menu was built.
+        settingsMenuItem?.title = tr("Settings")
+        quitMenuItem?.title = tr("Quit")
+        updateStatusItemForPermissions()
+    }
+
+    // MARK: - Auto-lock notice
+
+    /// Accessory apps count as foreground, so without this the banner would be suppressed whenever Settings is frontmost.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner])
+    }
+
+    /// Clicking the notice goes straight to the Touch ID prompt.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let isAutoLockNotice = response.notification.request.identifier == SessionAutoLocker.noticeIdentifier
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                if isAutoLockNotice, !SecureCredentialManager.isSessionUnlocked { self?.toggleSession() }
+            }
+        }
+        completionHandler()
+    }
+
+    /// Locking is immediate; unlocking prompts Touch ID, so this can't be a plain synchronous action for that branch.
+    @objc private func toggleSession() {
+        guard !isBlockedByPostUpdateNotice else {
+            presentPostUpdateSecurityNotice()
+            return
+        }
+        if SecureCredentialManager.isSessionUnlocked {
+            environment.pocController.lockSession()
+        } else {
+            Task { await environment.pocController.unlockSession() }
+        }
+    }
+
+    /// Keeps the process alive after the window closes so it can still react to the screen locking (e.g. for face unlock).
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        return false
+    }
+
+    /// Reopening the already-running app from Finder, Spotlight, or the Dock is
+    /// an intentional request for Settings.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        revealSettingsWindow()
+        return false
+    }
+
+    /// Menu bar "Settings" — the only user-facing way to open the window after onboarding.
+    @objc private func openSettingsWindow() {
+        revealSettingsWindow()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Same arrow / crossed-out arrow as the menu bar badge. `nil` while Places is off — the tile hides. Titles are short:
+    /// each tile is only ~100 pt wide.
+    private static func placesMenuPresentation(for gate: PlacesGate) -> StatusTilesView.PlacesTile? {
+        switch gate {
+        case .notRequired: return nil
+        case .trusted(.network(let ssid)): return .init(title: ssid, isTrusted: true)
+        case .trusted(.location(let name)): return .init(title: name, isTrusted: true)
+        case .pending: return .init(title: tr("Checking…"), isTrusted: false)
+        case .untrusted: return .init(title: tr("Not trusted"), isTrusted: false)
+        case .noPermission: return .init(title: tr("Location off"), isTrusted: false)
+        }
+    }
+
+    /// True whenever an updated user hasn't acknowledged the post-update security notice yet.
+    private var isBlockedByPostUpdateNotice: Bool {
+        AmysFaceIDSettings.shared.hasCompletedOnboarding && !AmysFaceIDSettings.shared.hasAcknowledgedSecurityNotice
+    }
+
+    /// Restores the Dock icon before bringing the window forward — doing it after the window is already key can leave the icon
+    /// out of sync. During onboarding this only ensures the notch flow is up; it doesn't open Settings or show a Dock icon.
+    private func revealSettingsWindow() {
+        if isBlockedByPostUpdateNotice {
+            presentPostUpdateSecurityNotice()
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        guard AmysFaceIDSettings.shared.hasCompletedOnboarding else {
+            // Re-present rather than restart: a fresh startFlow() would throw away the in-session step already navigated to,
+            // since it only knows the last step written to disk.
+            if NotchOverlayController.shared.phase != .onboarding {
+                presentOnboardingGate()
+            }
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        NSApp.setActivationPolicy(.regular)
+        if let openSettingsWindowAction {
+            openSettingsWindowAction()
+        } else {
+            // `body` hasn't run yet somehow — falls back to a direct walk, which only works if a window instance still exists.
+            for window in NSApp.windows where window.canBecomeMain {
+                window.makeKeyAndOrderFront(nil)
+            }
+        }
+        // Coming from `.accessory` there's no user gesture to activate the app, so without this Settings appears inactive and
+        // won't take focus until the user Cmd-Tabs away and back.
+        makeSettingsKeyAndActive()
+    }
+
+    /// Two runloop hops: `openWindow(id:)` hasn't created the `NSWindow` on this turn, and `WindowConfiguringView` configures it
+    /// on the next — waiting one extra cycle orders front after the window actually exists.
+    private func makeSettingsKeyAndActive() {
+        NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async { [weak self] in
+            self?.orderSettingsFront()
+            DispatchQueue.main.async {
+                self?.orderSettingsFront()
+            }
+        }
+    }
+
+    private func orderSettingsFront() {
+        NSApp.activate(ignoringOtherApps: true)
+        if let window = NSApp.windows.first(where: { $0.canBecomeMain }) {
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+}
+
+/// What sits in the bottom-right corner of the menu bar mark.
+private enum MenuBarBadge {
+    case none
+    /// Red dot: a permission is missing.
+    case error
+    /// The mark struck through: Amys_FaceID is off (session locked).
+    case off
+    /// Places arrow: Places is on and this is a trusted network or location.
+    case trustedPlace
+    /// Crossed-out Places arrow: Places is on but this isn't (or isn't yet confirmed as) a trusted place, so Amys_FaceID is paused.
+    case awayFromTrustedPlace
+}
+
+/// The menu's header: two rounded tiles, icon above text — Amys_FaceID on/off/paused (clickable, toggles the session) and, while
+/// Places is on, the trusted network or location (display only). With Places off the first tile spans the full width.
+private final class StatusTilesView: NSView {
+    enum SessionState { case on, off, paused }
+
+    struct PlacesTile {
+        let title: String
+        /// Trusted: solid arrow, full colour like the "on" mark. Otherwise: crossed-out arrow, dimmed like "paused"/"off".
+        let isTrusted: Bool
+    }
+
+    var onToggleSession: (() -> Void)?
+
+    private let sessionTile = StatusTileView(isInteractive: true)
+    private let placesTile = StatusTileView(isInteractive: false)
+
+    private static let width: CGFloat = 310
+    private static let tileHeight: CGFloat = 62
+    private static let horizontalInset: CGFloat = 10
+    private static let verticalInset: CGFloat = 5
+    private static let spacing: CGFloat = 8
+
+    init() {
+        super.init(frame: NSRect(x: 0, y: 0, width: Self.width, height: Self.tileHeight + Self.verticalInset * 2))
+        autoresizingMask = [.width]
+        sessionTile.onClick = { [weak self] in self?.onToggleSession?() }
+        addSubview(sessionTile)
+        addSubview(placesTile)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    func update(session: SessionState, places: PlacesTile?) {
+        switch session {
+        case .on:
+            sessionTile.configure(image: Self.mochi(isAsleep: false), tint: .labelColor, title: tr("Amys_FaceID is on"))
+        case .paused:
+            // On, but Places is holding it back here.
+            sessionTile.configure(image: Self.mochi(isAsleep: false), tint: .secondaryLabelColor, title: tr("Amys_FaceID paused"))
+        case .off:
+            sessionTile.configure(image: Self.mochi(isAsleep: true), tint: .secondaryLabelColor, title: tr("Amys_FaceID is off"))
+        }
+        let status = session == .off ? tr("Amys_FaceID is off") : (session == .paused ? tr("Amys_FaceID paused") : tr("Amys_FaceID is on"))
+        sessionTile.setAccessibilityLabel(status + ". " + (session == .off ? tr("Turn on") : tr("Turn Off")))
+
+        if let places {
+            let symbol = places.isTrusted ? "location.fill" : "location.slash.fill"
+            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 17, weight: .medium))
+            placesTile.configure(
+                image: image,
+                tint: places.isTrusted ? .labelColor : .secondaryLabelColor,
+                title: places.title
+            )
+            placesTile.setAccessibilityLabel(places.title)
+        }
+        placesTile.isHidden = places == nil
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        let available = bounds.width - Self.horizontalInset * 2
+        let y = Self.verticalInset
+        if placesTile.isHidden {
+            sessionTile.frame = NSRect(x: Self.horizontalInset, y: y, width: available, height: Self.tileHeight)
+        } else {
+            let tileWidth = (available - Self.spacing) / 2
+            sessionTile.frame = NSRect(x: Self.horizontalInset, y: y, width: tileWidth, height: Self.tileHeight)
+            placesTile.frame = NSRect(
+                x: Self.horizontalInset + tileWidth + Self.spacing, y: y, width: tileWidth, height: Self.tileHeight
+            )
+        }
+    }
+
+    /// The menu bar's mochi, larger.
+    private static func mochi(isAsleep: Bool) -> NSImage? {
+        let image = NSImage(named: isAsleep ? "MenuMochiAsleep" : "MenuMochi")?.copy() as? NSImage
+        image?.size = NSSize(width: 24, height: 24)
+        return image
+    }
+}
+
+/// One rounded tile: icon above a single line of text. Interactive tiles draw their own hover/pressed fill (menus don't
+/// highlight custom views) and close the menu before acting.
+private final class StatusTileView: NSView {
+    var onClick: (() -> Void)?
+
+    private let isInteractive: Bool
+    private let icon = NSImageView()
+    private let label = NSTextField(labelWithString: "")
+    private var isHovered = false { didSet { needsDisplay = true } }
+    private var isPressed = false { didSet { needsDisplay = true } }
+
+    init(isInteractive: Bool) {
+        self.isInteractive = isInteractive
+        super.init(frame: .zero)
+        icon.imageScaling = .scaleProportionallyDown
+        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.textColor = .labelColor
+        label.alignment = .center
+        label.lineBreakMode = .byTruncatingTail
+        label.cell?.truncatesLastVisibleLine = true
+        addSubview(icon)
+        addSubview(label)
+        setAccessibilityElement(true)
+        setAccessibilityRole(isInteractive ? .button : .staticText)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    func configure(image: NSImage?, tint: NSColor, title: String) {
+        icon.image = image
+        icon.contentTintColor = tint
+        label.stringValue = title
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        let iconSize: CGFloat = 22
+        let labelHeight = ceil(label.intrinsicContentSize.height)
+        let gap: CGFloat = 5
+        let blockHeight = iconSize + gap + labelHeight
+        let bottom = (bounds.height - blockHeight) / 2
+        label.frame = NSRect(x: 6, y: bottom, width: bounds.width - 12, height: labelHeight)
+        icon.frame = NSRect(x: (bounds.width - iconSize) / 2, y: bottom + labelHeight + gap, width: iconSize, height: iconSize)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        // `labelColor`-based fills resolve per appearance, so the tile reads on light and dark menus alike.
+        let alpha: CGFloat = isPressed ? 0.20 : (isHovered ? 0.14 : 0.08)
+        NSColor.labelColor.withAlphaComponent(alpha).setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10).fill()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        guard isInteractive else { return }
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil
+        ))
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false; isPressed = false }
+
+    override func mouseDown(with event: NSEvent) {
+        guard isInteractive else { return super.mouseDown(with: event) }
+        isPressed = true
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard isInteractive else { return super.mouseUp(with: event) }
+        isPressed = false
+        // Like a normal menu row, releasing over the tile counts even if the press began elsewhere (press-drag-release
+        // from the menu bar icon).
+        guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+        perform()
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard isInteractive else { return false }
+        perform()
+        return true
+    }
+
+    /// Closes the menu first; the action runs once tracking has ended (default run-loop mode), so a Touch ID prompt never
+    /// appears behind a still-open menu.
+    private func perform() {
+        isHovered = false
+        enclosingMenuItem?.menu?.cancelTracking()
+        let action = onClick
+        RunLoop.main.perform(inModes: [.default]) { action?() }
+    }
+}

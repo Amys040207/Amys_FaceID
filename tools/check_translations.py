@@ -2,7 +2,7 @@
 """Checks that every text in tr("…") has a Vietnamese version, that none is unused, and lists text that may lack tr()."""
 import json, pathlib, re, sys
 
-SOURCE = pathlib.Path(__file__).resolve().parent.parent / "faceid_macos"
+SOURCE = pathlib.Path(__file__).resolve().parent.parent / "Amys_FaceID"
 LITERAL = r'"((?:[^"\\]|\\.)*)"'
 # Debug tools and log messages stay in English.
 SKIP = ("FaceLab", "Localization.swift", "FaceUnlockCoordinator.swift", "POCController.swift", "FaceAligner.swift", "FaceEmbedder.swift",
@@ -17,7 +17,7 @@ for path in sorted(SOURCE.rglob("*.swift")):
     if any(name in str(path) for name in SKIP): continue
     for match in re.finditer(SHOWN + r'[\s(=]*(?:title: |text: )?' + LITERAL, text):
         literal = match.group(1)
-        if re.match(r'[A-Z“].*[a-z]|faceid_macos .', literal):
+        if re.match(r'[A-Z“].*[a-z]|Amys_FaceID .', literal):
             suspects.append(f"{path.name}:{text[:match.start(1)].count(chr(10)) + 1}: {literal}")
 
 missing, unused = used - translations.keys(), translations.keys() - used

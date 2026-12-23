@@ -1,20 +1,20 @@
 //
 //  liveness_selftest.swift
-//  faceid_macos (tools)
+//  Amys_FaceID (tools)
 //
 //  Offline, camera-free test for the liveness cues and the fire/latch
 //  decision model. This project has no test target, so this compiles as a
 //  standalone script against the real files:
 //
 //      swiftc -O -o /tmp/liveness_selftest \
-//        faceid_macos/Localization.swift \
-//        faceid_macos/Liveness/LandmarkGeometry.swift \
-//        faceid_macos/Liveness/GeometryLiveness.swift \
-//        faceid_macos/Liveness/GlareCue.swift \
-//        faceid_macos/Liveness/GlareCueExtractor.swift \
-//        faceid_macos/Liveness/LivenessCues.swift \
-//        faceid_macos/Liveness/LivenessScoring.swift \
-//        faceid_macos/Liveness/LivenessAnalyzer.swift \
+//        Amys_FaceID/Localization.swift \
+//        Amys_FaceID/Liveness/LandmarkGeometry.swift \
+//        Amys_FaceID/Liveness/GeometryLiveness.swift \
+//        Amys_FaceID/Liveness/GlareCue.swift \
+//        Amys_FaceID/Liveness/GlareCueExtractor.swift \
+//        Amys_FaceID/Liveness/LivenessCues.swift \
+//        Amys_FaceID/Liveness/LivenessScoring.swift \
+//        Amys_FaceID/Liveness/LivenessAnalyzer.swift \
 //        tools/liveness_selftest.swift \
 //      && /tmp/liveness_selftest
 //
