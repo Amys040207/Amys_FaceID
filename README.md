@@ -68,7 +68,19 @@ Mac không có tai thỏ vẫn dùng được: mochi hiện trong một viên th
 
 ## 📦 Cài đặt
 
-Cần **macOS 15** trở lên và **Xcode 26** trở lên. Chưa có bản tải sẵn, nên bạn tự build:
+<p align="center"><a href="https://github.com/Amys040207/Amys_FaceID/releases/latest"><img alt="Tải Amys_FaceID" src="https://img.shields.io/badge/Tải%20Amys_FaceID-8a5cf0?style=for-the-badge&logo=apple&logoColor=white"></a></p>
+
+1. Tải file `.dmg` ở [trang Release](https://github.com/Amys040207/Amys_FaceID/releases/latest), mở ra rồi kéo **Amys_FaceID** vào **Applications**.
+2. Mở app. Nếu macOS chặn, vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật**, kéo xuống bấm **Vẫn mở**.
+3. Làm theo bé mochi 🌱
+
+Cần **macOS 15** trở lên, Mac chip M hoặc Mac Intel có chip T2.
+
+<details>
+<summary><b>Tự build từ code</b></summary>
+<br>
+
+Cần **Xcode 26** trở lên.
 
 ```bash
 git clone https://github.com/Amys040207/Amys_FaceID.git
@@ -77,6 +89,8 @@ open Amys_FaceID.xcodeproj
 ```
 
 Trong Xcode, chọn team của bạn ở **Signing & Capabilities**, rồi bấm **⌘R**.
+
+</details>
 
 ## Tìm hiểu thêm
 
@@ -101,7 +115,7 @@ Chỉ nên dùng nếu bạn chấp nhận những điều trên.
 Không đi đâu cả, mọi thứ chạy trên máy bạn.
 
 - **Khuôn mặt:** mỗi khung hình được đổi thành 512 con số rồi bỏ ảnh đi. Các con số được mã hoá AES-GCM.
-- **Mật khẩu:** được mã hoá, khoá giải mã nằm trong Keychain, phải có Touch ID hoặc mật khẩu máy mới mở được.
+- **Mật khẩu:** được mã hoá, khoá giải mã do Secure Enclave (bản tải sẵn) hoặc Keychain (bản tự build) giữ, phải có Touch ID hoặc mật khẩu máy mới mở được.
 - **Ảnh người lạ:** mặc định tắt. Nếu bật, ảnh cũng được mã hoá và tự xoá sau 30 ngày.
 - **Vị trí:** chỉ dùng khi bạn bật Địa điểm tin cậy.
 
@@ -113,7 +127,11 @@ Bạn xoá được tất cả bất cứ lúc nào trong Cài đặt.
 <summary><b>❓ Câu hỏi hay gặp</b></summary>
 <br>
 
-**Mac Intel dùng được không?** Được, miễn là macOS 15 trở lên.
+**Mac Intel dùng được không?** Bản tải sẵn cần Mac Intel có chip T2 và macOS 15 trở lên.
+
+**Sao macOS chặn app?** Vì app chưa được Apple xác nhận (cần tài khoản trả phí). Bấm **Vẫn mở** một lần là xong.
+
+**Cập nhật bản mới thế nào?** Tải bản mới rồi kéo đè lên. macOS có thể hỏi lại quyền Camera và Trợ năng.
 
 **Hay trượt khi đeo khẩu trang?** Vào Cài đặt → Khuôn mặt, đeo khẩu trang rồi quét thêm. Chỉ cần nhìn camera vài giây, không phải xoay đầu.
 

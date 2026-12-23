@@ -68,7 +68,19 @@ No notch? It still works: the mochi shows up in a small pill.
 
 ## 📦 Install
 
-You need **macOS 15** and **Xcode 26** or later. There is no prebuilt download yet, so build it yourself:
+<p align="center"><a href="https://github.com/Amys040207/Amys_FaceID/releases/latest"><img alt="Download Amys_FaceID" src="https://img.shields.io/badge/Download%20Amys_FaceID-8a5cf0?style=for-the-badge&logo=apple&logoColor=white"></a></p>
+
+1. Get the `.dmg` from the [Releases page](https://github.com/Amys040207/Amys_FaceID/releases/latest), open it and drag **Amys_FaceID** to **Applications**.
+2. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
+3. Follow the mochi 🌱
+
+You need **macOS 15** or later, on Apple Silicon or an Intel Mac with a T2 chip.
+
+<details>
+<summary><b>Build it yourself</b></summary>
+<br>
+
+You need **Xcode 26** or later.
 
 ```bash
 git clone https://github.com/Amys040207/Amys_FaceID.git
@@ -77,6 +89,10 @@ open Amys_FaceID.xcodeproj
 ```
 
 In Xcode, pick your team under **Signing & Capabilities**, then press **⌘R**.
+
+</details>
+
+macOS blocks the download at first because Apple hasn't notarized it (that takes a paid account). After an update, macOS may ask for the Camera and Accessibility permissions again.
 
 ## Under the hood
 
@@ -142,7 +158,7 @@ Embeddings are stored locally and encrypted with **AES-GCM**.
 
 ### Credentials
 
-Your Mac password is stored as encrypted data and is never written to disk in plaintext. The encryption key is a **256-bit AES key stored in the macOS Keychain**, protected by `userPresence` — requiring Touch ID or your device password.
+Your Mac password is stored as encrypted data and is never written to disk in plaintext. The encryption key is a **256-bit AES key stored in the macOS Keychain**, protected by `userPresence` — requiring Touch ID or your device password. The downloadable build has no Keychain entitlement, so there the key is sealed to a **Secure Enclave** key with the same requirement, in a file only your user can read.
 
 The key is only held in memory while an authorized Amys_FaceID session is active.
 

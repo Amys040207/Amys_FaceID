@@ -302,5 +302,6 @@
 "When macOS asks for your Mac password, a “Use Face” button appears under the dialog. Click it, then look at the camera and blink. These dialogs can grant admin access, so only use it on requests you started.": "Khi macOS hỏi mật khẩu máy, nút “Dùng khuôn mặt” sẽ hiện bên dưới hộp thoại. Bấm nút rồi nhìn vào camera và chớp mắt. Các hộp thoại này có thể cấp quyền quản trị, nên chỉ dùng khi chính bạn vừa yêu cầu.",
 "Look at the camera\nand move your head a little": "Nhìn vào camera\nvà nhúc nhích đầu nhẹ",
 "Put your mask on\nand keep both eyes clear": "Đeo khẩu trang vào\nvà để lộ rõ hai mắt",
-"Scan this one again: masks are now recognised much better, and it only takes a few seconds.": "Hãy quét lại mục này: nhận diện khi đeo khẩu trang đã tốt hơn nhiều, và chỉ mất vài giây."
+"Scan this one again: masks are now recognised much better, and it only takes a few seconds.": "Hãy quét lại mục này: nhận diện khi đeo khẩu trang đã tốt hơn nhiều, và chỉ mất vài giây.",
+"This Mac has no Secure Enclave, so Amys_FaceID can't protect your password here.": "Máy này không có Secure Enclave nên Amys_FaceID không bảo vệ được mật khẩu của bạn."
 }
