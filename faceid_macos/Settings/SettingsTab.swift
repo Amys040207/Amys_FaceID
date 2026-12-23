@@ -2,7 +2,7 @@
 //  SettingsTab.swift
 //  faceid_macos
 //
-//  The tab bar's tab list. Debug-only Face Lab — the remaining live test
+//  The sidebar's tab list. Debug-only Face Lab — the remaining live test
 //  harness, kept for ongoing tuning — is appended only once revealed.
 //
 
@@ -48,7 +48,19 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// Tabs in tab bar order, minus `.debugFaceLab` unless it's been
+    /// Fill of the tab's badge in the sidebar.
+    var badgeColor: Color {
+        switch self {
+        case .general, .about, .debugFaceLab: return Color(nsColor: .systemGray)
+        case .yourFace: return Color(nsColor: .systemGreen)
+        case .password: return Color(nsColor: .systemBlue)
+        case .camera: return Color(nsColor: .systemPurple)
+        case .recognition: return Color(nsColor: .systemOrange)
+        case .places: return Color(nsColor: .systemTeal)
+        }
+    }
+
+    /// Tabs in sidebar order, minus `.debugFaceLab` unless it's been
     /// unlocked this launch — see `AppEnvironment.isDebugSectionRevealed`.
     static func visibleTabs(includingDebug: Bool) -> [SettingsTab] {
         includingDebug ? allCases : allCases.filter { $0 != .debugFaceLab }

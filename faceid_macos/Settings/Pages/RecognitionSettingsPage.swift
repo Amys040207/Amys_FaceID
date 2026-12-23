@@ -53,6 +53,7 @@ struct RecognitionSettingsPage: View {
             SettingsGroup {
                 SettingsOptionSliderRowContent(
                     title: "Match confidence",
+                    icon: "checkmark.seal.fill",
                     stepLabels: MatchConfidenceLevel.allCases.map(\.title),
                     index: matchConfidenceIndex,
                     stopCount: MatchConfidenceLevel.allCases.count
@@ -62,6 +63,7 @@ struct RecognitionSettingsPage: View {
 
                 SettingsOptionSliderRowContent(
                     title: "Detection distance",
+                    icon: "ruler.fill",
                     stepLabels: DetectionDistanceLevel.allCases.map(\.title),
                     index: detectionDistanceIndex,
                     stopCount: DetectionDistanceLevel.allCases.count
@@ -73,6 +75,7 @@ struct RecognitionSettingsPage: View {
                 SettingsGroup {
                     SettingsRowContent(
                         title: "Liveness detection",
+                        icon: "eye.fill",
                         subtitle: "Checks that you're a live person, not a photo. May increase unlock time.",
                         subtitleMaxWidth: SettingsMetrics.rowSubtitleMaxWidth
                     ) {
@@ -96,6 +99,7 @@ struct RecognitionSettingsPage: View {
                 SettingsGroup {
                     SettingsRowContent(
                         title: "Edge light",
+                        icon: "lightbulb.max.fill",
                         subtitle: "Glows around the screen edges when it's too dark to see your face.",
                         subtitleMaxWidth: SettingsMetrics.rowSubtitleMaxWidth
                     ) {
@@ -104,6 +108,7 @@ struct RecognitionSettingsPage: View {
                     SettingsGroupDivider()
                     SettingsOptionSliderRowContent(
                         title: "Turn on when",
+                        icon: "moon.fill",
                         stepLabels: EdgeLightSensitivity.allCases.map(\.title),
                         index: edgeLightSensitivityIndex,
                         stopCount: EdgeLightSensitivity.allCases.count

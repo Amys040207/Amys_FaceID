@@ -2,7 +2,7 @@
 //  SessionLockButton.swift
 //  faceid_macos
 //
-//  The header's trailing pill: shows whether the Settings session is
+//  The sidebar's bottom row: shows whether the Settings session is
 //  unlocked, and doubles as its on/off switch — unlocks while locked, locks
 //  while unlocked.
 //
@@ -16,29 +16,28 @@ struct SessionLockButton: View {
 
     var body: some View {
         Button(action: toggleSession) {
-            HStack(spacing: 7) {
-                Image(systemName: pocController.isSessionUnlocked ? "lock.open.fill" : "lock.fill")
-                    .font(.system(size: 12))
-                    // `.replace` animates the padlock shackle popping open
-                    // where supported; SwiftUI falls back to a crossfade.
-                    .contentTransition(.symbolEffect(.replace))
-
+            HStack(spacing: 9) {
+                Circle()
+                    .fill(pocController.isSessionUnlocked ? FaceIDMacOSTheme.statusGranted : SettingsMetrics.textTertiary)
+                    .frame(width: 8, height: 8)
                 Text(label)
                     .font(SettingsMetrics.headerButtonFont)
+                    .lineLimit(1)
                     .contentTransition(.opacity)
+                Spacer(minLength: 4)
+                Image(systemName: pocController.isSessionUnlocked ? "lock.open.fill" : "lock.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(SettingsMetrics.textSecondary)
+                    .contentTransition(.symbolEffect(.replace))
             }
             .foregroundStyle(SettingsMetrics.textPrimary)
             .padding(.horizontal, 12)
-            .frame(height: SettingsMetrics.headerButtonHeight)
-            .background(Capsule().fill(SettingsMetrics.rowColor))
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(
-                Capsule()
-                    .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
-            )
-            .contentShape(Capsule())
+            .frame(height: 36)
+            .background(SettingsMetrics.pickerPillFill, in: RoundedRectangle(cornerRadius: SettingsMetrics.sidebarItemRadius))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(pocController.isSessionUnlocked ? "Turn faceid_macos off" : "Turn faceid_macos on")
         // Only disabled mid-authentication — a tap then would double up the
         // Touch ID prompt or race the unresolved lock.
         .disabled(isUnlocking)
@@ -56,8 +55,8 @@ struct SessionLockButton: View {
     }
 
     private var label: String {
-        if pocController.isSessionUnlocked { return "faceid_macos on" }
-        return isUnlocking ? "Authenticating…" : "faceid_macos off"
+        if pocController.isSessionUnlocked { return "Turned on" }
+        return isUnlocking ? "Authenticating…" : "Turned off"
     }
 
     private func toggleSession() {

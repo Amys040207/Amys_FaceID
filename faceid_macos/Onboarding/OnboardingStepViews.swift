@@ -39,16 +39,15 @@ struct IntroStepView: View {
         .onboardingContentPadding()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(FaceIDMacOSTheme.panel)
-        .onAppear {
-            controller.playIntroSweepIfNeeded()
-        }
     }
 }
 
 private struct FaceIDMacOSLogoView: View {
     var body: some View {
-        // Video already bakes in its own white rounded-card background — no extra chrome needed.
-        LoopingVideoView(resourceName: "logoanimation")
+        Image("appicon")
+            .resizable()
+            .scaledToFit()
+            .accessibilityHidden(true)
     }
 }
 
@@ -559,6 +558,58 @@ struct PasswordStepView: View {
                     isDefault: true
                 ) {
                     Task { _ = await controller.finish(password: password) }
+                }
+            }
+        }
+        .onboardingContentPadding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(FaceIDMacOSTheme.panel)
+    }
+}
+
+// MARK: - Looks (glasses, mask)
+
+struct LooksStepView: View {
+    let controller: OnboardingController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            StepHeader(
+                icon: "eyeglasses",
+                title: "Glasses or a mask?",
+                detail: controller.lookError
+                    ?? "Scan again with what you wear, so your Mac knows you every way. Put it on first, then choose it."
+            )
+
+            Spacer(minLength: 2)
+
+            HStack(spacing: SettingsMetrics.optionItemSpacing) {
+                ForEach(FaceLook.allCases) { look in
+                    let isSaved = controller.savedLooks.contains(look)
+                    SettingsOptionTile(
+                        title: isSaved ? "\(look.title) added" : look.title,
+                        isSelected: isSaved,
+                        action: { controller.scanLook(look) },
+                        previewHeight: 56
+                    ) {
+                        HStack(spacing: 6) {
+                            ForEach(isSaved ? ["checkmark"] : look.iconNames, id: \.self) { Image(systemName: $0) }
+                        }
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(isSaved ? FaceIDMacOSTheme.accent : FaceIDMacOSTheme.textPrimary)
+                    }
+                }
+            }
+            .padding(.horizontal, 4)
+
+            Spacer(minLength: 4)
+
+            HStack(spacing: 10) {
+                PillButton(title: "Back", style: .secondary) {
+                    controller.back()
+                }
+                PillButton(title: controller.savedLooks.isEmpty ? "Skip" : "Continue", isDefault: true) {
+                    controller.advance()
                 }
             }
         }

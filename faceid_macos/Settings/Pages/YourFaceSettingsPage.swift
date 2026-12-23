@@ -87,7 +87,9 @@ struct YourFaceSettingsPage: View {
             Button("Delete", role: .destructive) { delete(identity) }
             Button("Cancel", role: .cancel) { identityPendingDeletion = nil }
         } message: { identity in
-            Text("\"\(identity.name)\" will stop being recognized until you enroll them again.")
+            Text(scannedLooks(of: identity)?.isEmpty == false
+                ? "\"\(identity.name)\" will stop being recognized, along with their glasses and mask scans, until you enroll them again."
+                : "\"\(identity.name)\" will stop being recognized until you enroll them again.")
         }
     }
 
@@ -149,7 +151,9 @@ struct YourFaceSettingsPage: View {
                     isStale: identity.isStale(comparedTo: environment.faceUnlockCoordinator.pipeline.embedder),
                     canStartFlow: !enrollmentFlowIsRunning,
                     isEnabled: enabledBinding(for: identity),
+                    scannedLooks: scannedLooks(of: identity),
                     recapture: { OnboardingController.startRecapture(of: identity) },
+                    scanLook: { OnboardingController.startAddLook($0, for: identity) },
                     delete: { identityPendingDeletion = identity }
                 )
             }
@@ -179,7 +183,7 @@ struct YourFaceSettingsPage: View {
                         .foregroundStyle(SettingsMetrics.textSecondary)
                 }
 
-                Text("Enroll separate identities to use faceid_macos with multiple people, accessories (ex. glasses), facial expressions, or new lighting environments. This improves recognition quality.")
+                Text("Wear glasses or a mask? Scan each way you wear them. Use + to add another person.")
                     .font(.system(size: 12))
                     .foregroundStyle(SettingsMetrics.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -213,6 +217,14 @@ struct YourFaceSettingsPage: View {
     }
 
     // MARK: - Actions
+
+    /// Which looks this person already has, or `nil` when `identity` is itself a look.
+    private func scannedLooks(of identity: FaceIdentity) -> Set<FaceLook>? {
+        guard FaceLook.look(ofName: identity.name) == nil else { return nil }
+        return Set(FaceLook.allCases.filter { look in
+            store.identities.contains { $0.name == look.name(for: identity.name) }
+        })
+    }
 
     /// Reads through to the store so the switch reflects a rolled-back
     /// write instead of the value the user just tapped.
@@ -267,7 +279,9 @@ private struct IdentityCard: View {
     let isStale: Bool
     let canStartFlow: Bool
     @Binding var isEnabled: Bool
+    let scannedLooks: Set<FaceLook>?
     let recapture: () -> Void
+    let scanLook: (FaceLook) -> Void
     let delete: () -> Void
 
     private var poorCount: Int {
@@ -323,6 +337,26 @@ private struct IdentityCard: View {
                 // Dimmed rather than hidden while switched off: the person
                 // is still enrolled, just not being matched against.
                 .opacity(isEnabled ? 1 : 0.45)
+
+                if let scannedLooks {
+                    HStack(spacing: 8) {
+                        Text("Also scan with")
+                            .font(.system(size: 12))
+                            .foregroundStyle(SettingsMetrics.textSecondary)
+                        Spacer(minLength: 8)
+                        ForEach(FaceLook.allCases) { look in
+                            let isScanned = scannedLooks.contains(look)
+                            PillActionButton(
+                                title: look.title,
+                                icons: isScanned ? ["checkmark"] : look.iconNames,
+                                action: { scanLook(look) }
+                            )
+                            .help(isScanned ? "Scan again with it on" : "Put it on first, then click to scan")
+                        }
+                    }
+                    .disabled(!canStartFlow)
+                    .opacity(canStartFlow ? 1 : 0.4)
+                }
 
                 if isStale {
                     Text("Captured with a different recognition model — recapture before this face can unlock your Mac.")
@@ -399,14 +433,18 @@ private struct QualityTickStrip: View {
 /// shouldn't read as the accent CTA.
 private struct PillActionButton: View {
     let title: String
+    var icons: [String] = []
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            HStack(spacing: 6) {
+                ForEach(icons, id: \.self) { Image(systemName: $0) }
+                Text(title)
+            }
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(SettingsMetrics.textPrimary)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(SettingsMetrics.neutralButtonFill)
                 .overlay(

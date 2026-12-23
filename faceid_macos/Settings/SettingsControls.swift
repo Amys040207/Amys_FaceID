@@ -78,6 +78,8 @@ struct SettingsRow<Trailing: View>: View {
 /// Inner label + trailing control shared by standalone rows and grouped cards.
 struct SettingsRowContent<Trailing: View>: View {
     let title: String
+    /// SF Symbol drawn ahead of the title.
+    var icon: String? = nil
     var subtitle: String? = nil
     /// Caps the subtitle's width so it wraps instead of stretching toward
     /// the trailing control; `nil` (the default) leaves it unconstrained.
@@ -87,7 +89,8 @@ struct SettingsRowContent<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack {
+        HStack(spacing: 0) {
+            SettingsRowIcon(name: icon)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(title)
@@ -114,7 +117,22 @@ struct SettingsRowContent<Trailing: View>: View {
         // grow the row taller instead of getting clipped.
         .frame(minHeight: SettingsMetrics.rowHeight)
         .padding(.vertical, subtitle == nil ? 0 : 10)
-        .scrollEdgeBlur()
+    }
+}
+
+/// A row's leading symbol, in a fixed column so titles line up down the card.
+struct SettingsRowIcon: View {
+    let name: String?
+
+    var body: some View {
+        if let name {
+            Image(systemName: name)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(FaceIDMacOSTheme.accent)
+                .frame(width: 20)
+                .padding(.trailing, 10)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -315,6 +333,7 @@ struct SettingsActionButton: View {
 /// `SettingsMetrics.rowHeight`, since it needs two stacked lines.
 struct SettingsSteppedSliderRowContent: View {
     let title: String
+    var icon: String? = nil
     let valueLabel: String
     /// Index into the option list, not a real quantity — see `AutoLockInterval.sliderIndex`.
     @Binding var index: Double
@@ -322,7 +341,8 @@ struct SettingsSteppedSliderRowContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack {
+            HStack(spacing: 0) {
+                SettingsRowIcon(name: icon)
                 Text(title)
                     .font(SettingsMetrics.rowFont)
                     .foregroundStyle(SettingsMetrics.textPrimary)
@@ -347,6 +367,7 @@ struct SettingsSteppedSliderRowContent: View {
 /// sliders, which snap to three or four named stops.
 struct SettingsOptionSliderRowContent: View {
     let title: String
+    var icon: String? = nil
     /// One label per stop, left-to-right; the first is leading-aligned, the
     /// last trailing-aligned, and any in between centered under its stop.
     let stepLabels: [String]
@@ -356,9 +377,12 @@ struct SettingsOptionSliderRowContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(SettingsMetrics.rowFont)
-                .foregroundStyle(SettingsMetrics.textPrimary)
+            HStack(spacing: 0) {
+                SettingsRowIcon(name: icon)
+                Text(title)
+                    .font(SettingsMetrics.rowFont)
+                    .foregroundStyle(SettingsMetrics.textPrimary)
+            }
             // Tighter than the title-to-slider gap above, so the labels
             // read as annotating the slider's stops rather than floating a
             // full row's worth of space below it.
@@ -632,7 +656,6 @@ struct SettingsCaption: View {
             .font(.system(size: 12))
             .foregroundStyle(SettingsMetrics.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
-            .scrollEdgeBlur()
     }
 }
 
@@ -647,7 +670,6 @@ struct SettingsSectionTitle: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, SettingsMetrics.sectionTitleHorizontalInset)
             .padding(.top, SettingsMetrics.sectionTitleVerticalPadding)
-            .scrollEdgeBlur()
     }
 }
 
@@ -663,7 +685,6 @@ struct SettingsOptionRow<Content: View>: View {
         }
         .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
         .padding(.vertical, SettingsMetrics.optionCardVerticalPadding)
-        .scrollEdgeBlur()
     }
 }
 
@@ -690,13 +711,15 @@ struct SettingsOptionCard<Content: View>: View {
 /// a row with their label. Drop directly inside a `SettingsGroup`.
 struct SettingsLabeledOptionRow<Content: View>: View {
     let title: String
+    var icon: String? = nil
     var subtitle: String? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         // Top-aligned, and the vertical padding puts the title's first line
         // where a single-line `SettingsRowContent`'s title sits.
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 0) {
+            SettingsRowIcon(name: icon)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(SettingsMetrics.rowFont)
@@ -724,7 +747,6 @@ struct SettingsLabeledOptionRow<Content: View>: View {
         }
         .padding(.horizontal, SettingsMetrics.rowHorizontalInset)
         .padding(.vertical, SettingsMetrics.optionCardVerticalPadding)
-        .scrollEdgeBlur()
     }
 }
 
@@ -748,7 +770,7 @@ struct SettingsOptionTile<Preview: View>: View {
     /// their own coloring still read as selected/unselected.
     static func previewTint(isSelected: Bool) -> Color {
         isSelected
-            ? SettingsMetrics.textPrimary.opacity(0.55)
+            ? FaceIDMacOSTheme.accent
             : SettingsMetrics.textSecondary.opacity(0.7)
     }
 
@@ -837,6 +859,7 @@ struct UnlockAnimationPicker: View {
     var body: some View {
         SettingsLabeledOptionRow(
             title: "Style",
+            icon: "wand.and.stars",
             subtitle: "The animation that appears when unlocking your Mac"
         ) {
             ForEach(UnlockAnimationStyle.selectableCases) { style in
@@ -927,6 +950,7 @@ struct LivenessModePicker: View {
     var body: some View {
         SettingsLabeledOptionRow(
             title: "Strength",
+            icon: "shield.lefthalf.filled",
             subtitle: "Light includes basic protection. Heavy requires you to blink or slightly move your head."
         ) {
             ForEach(LivenessMode.allCases) { mode in
@@ -966,7 +990,7 @@ struct UnlockTriggerPicker: View {
     var isEnabled: Bool = true
 
     var body: some View {
-        SettingsLabeledOptionRow(title: "Triggers", subtitle: "Select multiple") {
+        SettingsLabeledOptionRow(title: "Look for my face", icon: "bolt.fill", subtitle: "Pick one or more") {
             UnlockTriggerTiles(
                 selection: $selection,
                 tileWidth: SettingsMetrics.triggerOptionPreviewSize.width

@@ -124,7 +124,8 @@ nonisolated struct EnrollmentCapture: Sendable {
     private static let centerMaxSpeed: Float = 0.8
     private static let sectorMaxSpeed: Float = 1.6
     /// Permissive floor for Vision's capture-quality score.
-    private static let qualityFloor: Float = 0.2
+    /// Lowered for a covered face, which Vision always scores worse.
+    var qualityFloor: Float = 0.2
     /// Every sample after center must be at least this similar to it. Rejects junk frames or
     /// someone else leaning into view.
     private static let minimumConsistency: Float = 0.4
@@ -216,7 +217,7 @@ nonisolated struct EnrollmentCapture: Sendable {
     /// Which pose the current frame would help, or `nil` if it isn't worth running the
     /// (comparatively slow) embedder on.
     func wantedPose(quality: Float?, at now: Instant) -> EnrollmentPose? {
-        guard let yaw, let pitch, let speed, !isTooFarTurned, quality.map({ $0 >= Self.qualityFloor }) ?? true else {
+        guard let yaw, let pitch, let speed, !isTooFarTurned, quality.map({ $0 >= qualityFloor }) ?? true else {
             return nil
         }
         let pose: EnrollmentPose

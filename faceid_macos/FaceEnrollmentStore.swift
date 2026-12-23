@@ -205,6 +205,13 @@ final class FaceEnrollmentStore {
         var updated = identities
         let committed: FaceIdentity
         if let existingID, let index = updated.firstIndex(where: { $0.id == existingID }) {
+            // A person's looks are tied to them by name, so they follow a rename.
+            for look in FaceLook.allCases {
+                let oldName = look.name(for: updated[index].name)
+                for other in updated.indices where updated[other].name == oldName {
+                    updated[other].name = look.name(for: trimmed)
+                }
+            }
             updated[index].name = trimmed
             updated[index].samples = samples
             updated[index].modelIdentifier = embedder.modelIdentifier
@@ -252,8 +259,10 @@ final class FaceEnrollmentStore {
         }
     }
 
+    /// Takes the person's looks along: a leftover mask scan would keep unlocking for someone who was removed.
     func delete(_ identity: FaceIdentity) throws {
-        identities.removeAll { $0.id == identity.id }
+        let lookNames = FaceLook.allCases.map { $0.name(for: identity.name) }
+        identities.removeAll { $0.id == identity.id || lookNames.contains($0.name) }
         try persist()
     }
 

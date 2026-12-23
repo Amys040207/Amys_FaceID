@@ -52,7 +52,7 @@ There is no prebuilt download yet — see [Building from source](#building-from-
 
 ## How it works
 
-1. Launch the app and follow the onboarding to enroll your face. faceid_macos guides you through capturing your face, with one slow roll of your head — no need to stop and hold each direction. Each frame becomes a 512-number *embedding* — a mathematical fingerprint — and the image is thrown away.
+1. Launch the app and follow the onboarding to enroll your face. faceid_macos guides you through capturing your face, with one slow roll of your head — no need to stop and hold each direction. Wear glasses or a face mask? Scan again with either or both on, during setup or later from Settings → Face. Each frame becomes a 512-number *embedding* — a mathematical fingerprint — and the image is thrown away.
 2. Enter your Mac password once, encrypted behind Touch ID.
 3. When your Mac locks or wakes from sleep, the animation appears in the notch and starts searching for a face.
 4. If it's you — and the liveness checks agree you're a real person — faceid_macos types the password and you're in.

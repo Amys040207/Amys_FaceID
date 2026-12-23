@@ -20,11 +20,6 @@ enum FaceIDMacOSTheme {
         colors: [Color(red: 0x4F / 255, green: 0xAB / 255, blue: 1), Color(red: 0x1F / 255, green: 0x7F / 255, blue: 0xF2 / 255)],
         startPoint: .top, endPoint: .bottom
     )
-    /// Accent-derived shades for the light ribbons (intro and Places sweeps), shifted so layered streaks read
-    /// as one body of light rather than several flat shapes.
-    static let accentPale   = Color(red: 0xCF / 255, green: 0xE7 / 255, blue: 0xFF / 255)
-    static let accentBright = Color(red: 0x7F / 255, green: 0xC2 / 255, blue: 0xFF / 255)
-    static let accentDeep   = Color(red: 0x1F / 255, green: 0x6B / 255, blue: 0xD1 / 255)
     static let surface = Color(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255)
     static let surfaceRaised = Color(red: 0x2C / 255, green: 0x2C / 255, blue: 0x2E / 255)
     static let panel = Color.black

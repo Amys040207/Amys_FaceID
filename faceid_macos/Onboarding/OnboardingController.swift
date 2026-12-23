@@ -26,6 +26,7 @@ enum OnboardingStep: String, CaseIterable {
     case enroll
     case name
     case password
+    case looks
     case liveness
     case animationStyle
     case triggers
@@ -41,7 +42,7 @@ enum OnboardingStep: String, CaseIterable {
     /// only, and complete/intro have just one side.
     var showsBackButton: Bool {
         switch self {
-        case .securityNotice, .permissions, .preSetup, .selectCamera, .name, .password, .liveness,
+        case .securityNotice, .permissions, .preSetup, .selectCamera, .name, .password, .looks, .liveness,
              .animationStyle, .triggers:
             return true
         case .intro, .enroll, .complete: return false
@@ -56,6 +57,8 @@ enum OnboardingStep: String, CaseIterable {
     var resumeTarget: OnboardingStep {
         switch self {
         case .enroll, .name, .password: return .preSetup
+        // Saving a look needs the session this launch unlocked.
+        case .looks: return .liveness
         case .intro, .securityNotice, .permissions, .preSetup, .selectCamera, .liveness, .animationStyle,
              .triggers, .complete:
             return self
@@ -75,7 +78,6 @@ final class OnboardingController {
     let camera = CameraManager()
     let pipeline = FaceRecognitionPipeline()
     private let store = FaceEnrollmentStore.shared
-    private let sweepWindow = IntroSweepWindowController()
 
     /// Persists the resume point for a true first-run flow on every step change, so
     /// `AppDelegate` can drop a relaunched, mid-onboarding user back where they left off.
@@ -91,7 +93,7 @@ final class OnboardingController {
                 FaceIDMacOSSettings.shared.onboardingResumeStep = nil
                 FaceIDMacOSSettings.shared.onboardingSavedFaceID = nil
             } else {
-                FaceIDMacOSSettings.shared.onboardingResumeStep = step.resumeTarget
+                FaceIDMacOSSettings.shared.onboardingResumeStep = scanningLook == nil ? step.resumeTarget : .liveness
             }
         }
     }
@@ -119,18 +121,6 @@ final class OnboardingController {
     /// "Start Onboarding" debug button). Gates whether `step`'s `didSet` persists a resume point.
     private var isFirstRunFlow: Bool { !isEnrollmentOnly && !isPasswordOnly && !isPostUpdateNotice }
 
-    /// Whether the intro's one-time light sweep already played this session. Lives here
-    /// rather than as `@State` on `IntroStepView` because that view is torn down and
-    /// recreated whenever navigation leaves and returns to `.intro`.
-    private var hasPlayedIntroSweep = false
-
-    /// Plays the intro screen's one-time light sweep — ribbons pouring out of the notch
-    /// (`IntroNotchSweep`) — full-screen in its own click-through panel. No-op after the first call this session.
-    func playIntroSweepIfNeeded() {
-        guard !hasPlayedIntroSweep else { return }
-        hasPlayedIntroSweep = true
-        sweepWindow.presentIntroSweep()
-    }
 
     /// Who this run is enrolling. Recapture is keyed by `id` rather than name so the
     /// naming step can rename an identity without orphaning it under its old name.
@@ -145,6 +135,16 @@ final class OnboardingController {
     }
 
     private let enrollmentTarget: EnrollmentTarget
+
+    // MARK: - Looks
+
+    /// The look being scanned, or `nil` while scanning a plain face.
+    private(set) var scanningLook: FaceLook?
+    /// Looks saved during this first-run setup.
+    private(set) var savedLooks: Set<FaceLook> = []
+    private(set) var lookError: String?
+    /// The plain face, set aside while a look is scanned: going back to the password step saves it again.
+    private var plainCapture: EnrollmentCapture?
 
     /// The identity this flow has already saved, if any. First-run setup commits the face
     /// at the password step, but the liveness step after it can still go Back — so a
@@ -224,7 +224,19 @@ final class OnboardingController {
         Task { @MainActor in
             guard await unlockForEnrollment(reason: "Authenticate to re-enroll this face") else { return }
             FaceEnrollmentStore.shared.reloadIfUnlocked()
-            present(target: .replacing(identity.id), prefillName: identity.name)
+            present(target: .replacing(identity.id), prefillName: identity.name, look: FaceLook.look(ofName: identity.name))
+        }
+    }
+
+    /// Entry point used by a face's "Also scan with" buttons in Settings. Scanning the same look again replaces it.
+    static func startAddLook(_ look: FaceLook, for person: FaceIdentity) {
+        Task { @MainActor in
+            guard await unlockForEnrollment(reason: "Authenticate to scan your face") else { return }
+            let store = FaceEnrollmentStore.shared
+            store.reloadIfUnlocked()
+            let name = look.name(for: person.name)
+            let existing = store.identities.first { $0.name == name }
+            present(target: existing.map { .replacing($0.id) } ?? .newIdentity, prefillName: name, look: look)
         }
     }
 
@@ -242,9 +254,10 @@ final class OnboardingController {
         }
     }
 
-    private static func present(target: EnrollmentTarget, prefillName: String) {
+    private static func present(target: EnrollmentTarget, prefillName: String, look: FaceLook? = nil) {
         let controller = OnboardingController(isEnrollmentOnly: true, enrollmentTarget: target)
         controller.pendingName = prefillName
+        controller.scanningLook = look
         NotchOverlayController.shared.presentOnboarding(controller)
     }
 
@@ -301,7 +314,7 @@ final class OnboardingController {
     /// the user on the title.
     private let cameraRevealTimeout: Duration = .seconds(5)
     /// Shown alone at the start, then as the center instruction once the camera is up.
-    static let centerInstruction = "Position your face in the frame"
+    private var centerInstruction: String { scanningLook?.scanInstruction ?? "Position your face in the frame" }
 
     // Enrollment distance — fixed, deliberately independent of the unlock "Detection
     // distance" setting so people can enroll from where they actually sit. Frames are
@@ -378,11 +391,11 @@ final class OnboardingController {
     /// completion line.
     var enrollmentInstruction: String {
         if enrollmentComplete { return "Face captured" }
-        guard cameraRevealed else { return Self.centerInstruction }
+        guard cameraRevealed else { return centerInstruction }
         if capture.isTooFarTurned { return "Ease back a little" }
         if isTooFar { return "Bring your face closer" }
         guard centerCaptured else {
-            return centerCorrection?.instruction ?? Self.centerInstruction
+            return centerCorrection?.instruction ?? centerInstruction
         }
         return hintedPose?.hint ?? "Move your head slowly\nto complete the circle"
     }
@@ -432,7 +445,8 @@ final class OnboardingController {
     /// (single-step flows, the opening and closing screens, and the camera).
     var setupProgress: (index: Int, count: Int)? {
         let steps: [OnboardingStep] = [
-            .permissions, .securityNotice, .preSetup, .selectCamera, .name, .password, .liveness, .animationStyle, .triggers,
+            .permissions, .securityNotice, .preSetup, .selectCamera, .name, .password, .looks, .liveness, .animationStyle,
+            .triggers,
         ]
         guard isFirstRunFlow, let index = steps.firstIndex(of: step) else { return nil }
         return (index, steps.count)
@@ -495,6 +509,7 @@ final class OnboardingController {
                 case .enroll: break // advances automatically on completion
                 case .name: break // handled by confirmName()
                 case .password: break // handled by finish(password:)
+                case .looks: step = .liveness
                 case .liveness: step = .animationStyle
                 case .animationStyle: step = .triggers
                 case .triggers: step = .complete
@@ -540,12 +555,15 @@ final class OnboardingController {
             // Nothing precedes enrollment in add/recapture flows — Close is a cancel.
             teardown()
             NotchOverlayController.shared.dismissOnboarding()
+        case .enroll where scanningLook != nil:
+            camera.stop()
+            returnToLooks()
         case .enroll:
             // Camera has to stop here; `.enroll` is the only step that owns it.
             resetEnrollmentState()
             camera.stop()
             withAnimation(OnboardingMetrics.stepAnimation) { step = .selectCamera }
-        case .liveness:
+        case .looks:
             // Password and face are already saved; confirming again updates them in
             // place (see `committedIdentityID`).
             isSavingPassword = false
@@ -598,6 +616,7 @@ final class OnboardingController {
         cameraPreviewVisible = true
         showCheckmark = false
         capture = EnrollmentCapture()
+        if scanningLook?.coversMouth == true { capture.qualityFloor = 0.05 }
         hintedPose = nil
         lastFaceAt = nil
         centerCorrection = nil
@@ -625,7 +644,7 @@ final class OnboardingController {
         }
     }
 
-    /// Tears down everything onboarding spun up: camera, sweep overlay,
+    /// Tears down everything onboarding spun up: camera
     /// and permissions polling. Idempotent.
     func teardown() {
         // Onboarding's display override ends with onboarding; Face Unlock goes back to the "Display on" setting.
@@ -634,7 +653,6 @@ final class OnboardingController {
         revealTask?.cancel()
         revealTask = nil
         camera.stop()
-        sweepWindow.dismiss()
     }
 
     // MARK: - Permissions
@@ -883,7 +901,61 @@ final class OnboardingController {
         camera.stop()
 
         navDirection = .forward
+        if let look = scanningLook {
+            finishLook(look)
+            return
+        }
         withAnimation(OnboardingMetrics.stepAnimation) { step = .name }
+    }
+
+    // MARK: - Looks
+
+    /// Scans another look from the setup step. It has to be worn already, since capture starts as soon as a face shows.
+    func scanLook(_ look: FaceLook) {
+        guard step == .looks else { return }
+        lookError = nil
+        plainCapture = capture
+        resetEnrollmentState()
+        scanningLook = look
+        navDirection = .forward
+        withAnimation(OnboardingMetrics.stepAnimation) { step = .enroll }
+        Task { @MainActor [weak self] in self?.beginEnrollment() }
+    }
+
+    /// Named after its person, so a look needs no naming step.
+    private func finishLook(_ look: FaceLook) {
+        if isEnrollmentOnly {
+            // Lands on the naming step only if saving failed, which is where the reason shows.
+            step = .name
+            confirmName()
+            return
+        }
+        let name = look.name(for: pendingName.trimmingCharacters(in: .whitespacesAndNewlines))
+        do {
+            store.reloadIfUnlocked()
+            try store.commitEnrollment(
+                replacing: store.identities.first { $0.name == name }?.id,
+                name: name, samples: capturedSamples, embedder: pipeline.embedder
+            )
+            savedLooks.insert(look)
+        } catch {
+            lookError = error.localizedDescription
+        }
+        returnToLooks()
+    }
+
+    private func returnToLooks() {
+        resetEnrollmentState()
+        if let plainCapture { capture = plainCapture }
+        plainCapture = nil
+        withAnimation(OnboardingMetrics.stepAnimation) { step = .looks }
+        scanningLook = nil
+    }
+
+    private var capturedSamples: [FaceSample] {
+        capture.allSamples.map {
+            FaceSample(embedding: $0.embedding, pose: $0.pose.name, capturedAt: $0.capturedAt, quality: $0.quality)
+        }
     }
 
     // MARK: - Naming
@@ -930,13 +1002,10 @@ final class OnboardingController {
     /// unlocked session; in the full setup flow that only exists once
     /// `finish(password:)` has called `SecureCredentialManager.unlockSession`.
     private func commitEnrollment(name: String) throws {
-        let samples = capture.allSamples.map {
-            FaceSample(embedding: $0.embedding, pose: $0.pose.name, capturedAt: $0.capturedAt, quality: $0.quality)
-        }
         let committed = try store.commitEnrollment(
             replacing: replacementIdentityID,
             name: name,
-            samples: samples,
+            samples: capturedSamples,
             embedder: pipeline.embedder
         )
         if let committed { committedIdentityID = committed.id }
@@ -998,10 +1067,10 @@ final class OnboardingController {
             passwordError = nil
             didSucceed = true
             navDirection = .forward
-            // First-run setup still has the liveness choice to make; "Change password"
+            // First-run setup still has choices to make; "Change password"
             // from Settings is done here.
             if isFirstRunFlow {
-                withAnimation(OnboardingMetrics.stepAnimation) { step = .liveness }
+                withAnimation(OnboardingMetrics.stepAnimation) { step = .looks }
             } else {
                 withAnimation(OnboardingMetrics.stepAnimation) { step = .complete }
                 scheduleCompletionDismiss()

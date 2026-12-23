@@ -29,7 +29,7 @@ final class SystemPromptCoordinator {
     @ObservationIgnored private var panel: NSPanel?
     @ObservationIgnored private var failedAttempts = 0
 
-    private let pollInterval: Duration = .milliseconds(600)
+    private let pollInterval: Duration = .seconds(1)
     private let scanDuration: Duration = .seconds(8)
     private let wrongFaceGrace: Duration = .seconds(2)
     /// After this many misses the button goes away until a new dialog appears.
@@ -61,7 +61,7 @@ final class SystemPromptCoordinator {
                     : nil
                 guard !Task.isCancelled else { return }
                 self?.update(found)
-                try? await Task.sleep(for: interval)
+                try? await Task.sleep(for: interval, tolerance: .milliseconds(300))
             }
         }
     }

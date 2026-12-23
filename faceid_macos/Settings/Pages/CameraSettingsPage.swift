@@ -67,11 +67,11 @@ struct CameraSettingsPage: View {
     private var unlockedState: some View {
         VStack(alignment: .leading, spacing: SettingsMetrics.rowSpacing) {
             SettingsGroup {
-                cameraPicker(title: "Default", selection: $settings.defaultCameraID)
+                cameraPicker(title: "Default", icon: "camera.fill", selection: $settings.defaultCameraID)
                 SettingsGroupDivider()
-                cameraPicker(title: "Built-in display", selection: $settings.builtInDisplayCameraID)
+                cameraPicker(title: "Built-in display", icon: "laptopcomputer", selection: $settings.builtInDisplayCameraID)
                 SettingsGroupDivider()
-                cameraPicker(title: "External display", selection: $settings.externalDisplayCameraID)
+                cameraPicker(title: "External display", icon: "display", selection: $settings.externalDisplayCameraID)
             }
 
             SettingsSectionTitle(text: "Preview")
@@ -129,8 +129,8 @@ struct CameraSettingsPage: View {
         Task { await previewCamera.start() }
     }
 
-    private func cameraPicker(title: String, selection: Binding<String?>) -> some View {
-        SettingsRowContent(title: title) {
+    private func cameraPicker(title: String, icon: String, selection: Binding<String?>) -> some View {
+        SettingsRowContent(title: title, icon: icon) {
             if isContinuityCamera(selection.wrappedValue) {
                 SettingsInfoButton(text: Self.continuityCameraWarning, style: .warning)
                     .padding(.trailing, 2)
@@ -158,7 +158,7 @@ struct CameraSettingsPage: View {
     private static let continuityCameraWarning =
         "MacOS doesn't allow an iPhone camera start while your Mac is locked, so faceid_macos uses another camera on the lock screen."
 
-        private func cameraLabel(for id: String?) -> String {
+    private func cameraLabel(for id: String?) -> String {
         guard let id, let device = devices.first(where: { $0.id == id }) else {
             return "System default"
         }

@@ -175,7 +175,6 @@ private struct CreditRow: View {
             .frame(minHeight: SettingsMetrics.rowHeight)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
-            .scrollEdgeBlur()
         }
         .buttonStyle(.plain)
         .help(credit.url.absoluteString)

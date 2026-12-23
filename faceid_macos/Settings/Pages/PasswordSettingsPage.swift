@@ -85,7 +85,7 @@ struct PasswordSettingsPage: View {
     private var unlockedState: some View {
         VStack(alignment: .leading, spacing: SettingsMetrics.rowSpacing) {
             SettingsGroup {
-                SettingsRowContent(title: "Password encrypted") {
+                SettingsRowContent(title: "Password encrypted", icon: "lock.shield.fill") {
                     Image(systemName: "lock.fill")
                         .font(.system(size: 12))
                         .foregroundStyle(SettingsMetrics.textSecondary)
@@ -95,6 +95,7 @@ struct PasswordSettingsPage: View {
 
                 SettingsSteppedSliderRowContent(
                     title: "Turn off when idle",
+                    icon: "moon.zzz.fill",
                     valueLabel: settings.autoLockInterval.title,
                     index: Binding(
                         get: { settings.autoLockInterval.sliderIndex },
@@ -105,7 +106,7 @@ struct PasswordSettingsPage: View {
 
                 SettingsGroupDivider()
 
-                SettingsRowContent(title: "Change password") {
+                SettingsRowContent(title: "Change password", icon: "key.fill") {
                     SettingsPrimaryButton(title: "Change", compact: true) {
                         OnboardingController.startPasswordOnly()
                     }
@@ -113,13 +114,13 @@ struct PasswordSettingsPage: View {
 
                 SettingsGroupDivider()
 
-                SettingsRowContent(title: "Remove password") {
+                SettingsRowContent(title: "Remove password", icon: "trash.fill") {
                     HoldToConfirmButton(title: "Remove", action: removePassword)
                 }
             }
 
             SettingsGroup {
-                SettingsRowContent(title: "Use face for system password dialogs") {
+                SettingsRowContent(title: "Use face for system password dialogs", icon: "faceid") {
                     FaceIDMacOSToggle(isOn: $settings.fillsSystemPrompts)
                 }
             }

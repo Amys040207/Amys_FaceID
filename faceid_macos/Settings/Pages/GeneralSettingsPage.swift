@@ -103,31 +103,9 @@ struct GeneralSettingsPage: View {
 
     private var unlockedState: some View {
         VStack(alignment: .leading, spacing: SettingsMetrics.rowSpacing) {
+            FaceUnlockCard(isOn: $coordinator.isEnabled)
+
             SettingsGroup {
-                SettingsRowContent(title: "Launch at login") {
-                    FaceIDMacOSToggle(isOn: Binding(
-                        get: { launchAtLoginEnabled },
-                        set: { newValue in
-                            launchAtLoginEnabled = newValue
-                            do {
-                                try LaunchAtLogin.setEnabled(newValue)
-                                launchAtLoginError = nil
-                            } catch {
-                                launchAtLoginEnabled = !newValue
-                                launchAtLoginError = error.localizedDescription
-                            }
-                        }
-                    ))
-                }
-                SettingsGroupDivider()
-                SettingsRowContent(title: "Show in menu bar") {
-                    FaceIDMacOSToggle(isOn: $settings.showsInMenuBar)
-                }
-                SettingsGroupDivider()
-                SettingsRowContent(title: "Enable Face Unlock") {
-                    FaceIDMacOSToggle(isOn: $coordinator.isEnabled)
-                }
-                SettingsGroupDivider()
                 UnlockTriggerPicker(selection: $settings.unlockTriggers, isEnabled: coordinator.isEnabled)
                 SettingsGroupDivider()
                 displayPicker()
@@ -150,9 +128,6 @@ struct GeneralSettingsPage: View {
                     }
                 }
             }
-            if let launchAtLoginError {
-                SettingsCaption(text: launchAtLoginError)
-            }
             if needsInputMonitoring {
                 inputMonitoringNotice()
             }
@@ -160,24 +135,25 @@ struct GeneralSettingsPage: View {
             VStack(alignment: .leading, spacing: 8) {
                 SettingsSectionTitle(text: "Behaviour")
                 SettingsGroup {
-                    SettingsRowContent(title: "Retry on notch hover") {
+                    SettingsRowContent(title: "Retry on notch hover", icon: "cursorarrow.motionlines") {
                         FaceIDMacOSToggle(isOn: $settings.retryOnHover)
                     }
                     SettingsGroupDivider()
-                    SettingsRowContent(title: "Auto retry once after failure") {
+                    SettingsRowContent(title: "Auto retry once after failure", icon: "arrow.clockwise") {
                         FaceIDMacOSToggle(isOn: $settings.autoRetryOnce)
                     }
                     SettingsGroupDivider()
-                    SettingsRowContent(title: "Haptic feedback") {
+                    SettingsRowContent(title: "Haptic feedback", icon: "hand.tap.fill") {
                         FaceIDMacOSToggle(isOn: $settings.hapticFeedbackEnabled)
                     }
                     SettingsGroupDivider()
-                    SettingsRowContent(title: "Play sound on unlock") {
+                    SettingsRowContent(title: "Play sound on unlock", icon: "speaker.wave.2.fill") {
                         FaceIDMacOSToggle(isOn: $settings.playUnlockSound)
                     }
                     SettingsGroupDivider()
                     SettingsSteppedSliderRowContent(
                         title: "Face detection duration",
+                        icon: "timer",
                         valueLabel: "\(settings.faceDetectionSeconds)s",
                         index: Binding(
                             get: { Double(settings.faceDetectionSeconds - FaceIDMacOSSettings.faceDetectionRange.lowerBound) },
@@ -191,7 +167,7 @@ struct GeneralSettingsPage: View {
             VStack(alignment: .leading, spacing: 8) {
                 SettingsSectionTitle(text: "Animation")
                 SettingsGroup {
-                    SettingsRowContent(title: "Show animation") {
+                    SettingsRowContent(title: "Show animation", icon: "sparkles") {
                         FaceIDMacOSToggle(isOn: $settings.showUnlockAnimation)
                     }
                     SettingsGroupDivider()
@@ -199,6 +175,34 @@ struct GeneralSettingsPage: View {
                         selection: $settings.unlockAnimationStyle,
                         isEnabled: settings.showUnlockAnimation
                     )
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                SettingsSectionTitle(text: "App")
+                SettingsGroup {
+                    SettingsRowContent(title: "Launch at login", icon: "power") {
+                        FaceIDMacOSToggle(isOn: Binding(
+                            get: { launchAtLoginEnabled },
+                            set: { newValue in
+                                launchAtLoginEnabled = newValue
+                                do {
+                                    try LaunchAtLogin.setEnabled(newValue)
+                                    launchAtLoginError = nil
+                                } catch {
+                                    launchAtLoginEnabled = !newValue
+                                    launchAtLoginError = error.localizedDescription
+                                }
+                            }
+                        ))
+                    }
+                    SettingsGroupDivider()
+                    SettingsRowContent(title: "Show in menu bar", icon: "menubar.rectangle") {
+                        FaceIDMacOSToggle(isOn: $settings.showsInMenuBar)
+                    }
+                }
+                if let launchAtLoginError {
+                    SettingsCaption(text: launchAtLoginError)
                 }
             }
         }
@@ -238,7 +242,7 @@ struct GeneralSettingsPage: View {
     }
 
     private func displayPicker() -> some View {
-        SettingsRowContent(title: "Display on") {
+        SettingsRowContent(title: "Display on", icon: "display") {
             SettingsMenuPickerPill(label: displayLabel) {
                 Button("Main display") {
                     settings.preferredDisplayID = nil
@@ -276,5 +280,48 @@ struct GeneralSettingsPage: View {
         // a bare ID or falling back to another display's name.
         guard let name = settings.preferredDisplayName else { return "Selected display (disconnected)" }
         return "\(name) (disconnected)"
+    }
+}
+
+/// The page's headline: whether Face Unlock is on, and the switch for it.
+private struct FaceUnlockCard: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "faceid")
+                .font(.system(size: 26, weight: .medium))
+                .foregroundStyle(isOn ? .white : SettingsMetrics.textTertiary)
+                .frame(width: 52, height: 52)
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    if isOn {
+                        shape.fill(FaceIDMacOSTheme.accentFill)
+                    } else {
+                        shape.fill(SettingsMetrics.neutralButtonFill)
+                    }
+                }
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Face Unlock")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(SettingsMetrics.textPrimary)
+                Text(isOn ? "Look at your Mac to unlock it." : "Off. Your Mac asks for its password as usual.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(SettingsMetrics.textSecondary)
+            }
+            Spacer(minLength: 8)
+            Toggle("Face Unlock", isOn: $isOn)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .tint(FaceIDMacOSTheme.accent)
+        }
+        .padding(14)
+        .background(SettingsMetrics.rowColor, in: RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius))
+        .overlay(
+            RoundedRectangle(cornerRadius: SettingsMetrics.rowRadius)
+                .strokeBorder(SettingsMetrics.rowBorder, lineWidth: SettingsMetrics.rowBorderWidth)
+        )
+        .animation(SettingsMetrics.stateTransitionAnimation, value: isOn)
     }
 }
