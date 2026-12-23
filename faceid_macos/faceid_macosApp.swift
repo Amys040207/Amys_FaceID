@@ -253,7 +253,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     /// missing permission a red dot, both at the bottom right.
     private static func menuBarIcon(badge: MenuBarBadge) -> NSImage? {
         guard let mochi = NSImage(named: badge == .off ? "MenuMochiAsleep" : "MenuMochi") else { return nil }
-        let side: CGFloat = 19
+        let side: CGFloat = 22
         let isBadged = badge != .none && badge != .off
         // The handler re-runs on each draw, so `labelColor` follows the menu bar's current appearance.
         let icon = NSImage(size: NSSize(width: side + (isBadged ? 4 : 0), height: side), flipped: false) { rect in
