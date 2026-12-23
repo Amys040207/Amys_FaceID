@@ -421,6 +421,8 @@ final class FaceUnlockCoordinator {
         var maskSightings = 0
         /// Cheap way to detect "no new camera frame yet" vs. "fresh frame" — without it a repeat frame would corrupt the liveness motion signal.
         var lastProcessedFrameID: UInt64?
+        var facelessFrames = 0
+        defer { Self.log.notice("Scan over: \(facelessFrames, privacy: .public) frames without a usable face") }
         /// Inherits an already-lit light from a superseded cycle rather than re-measuring a room the light itself brightened.
         var edgeLight = EdgeLightDecider(alreadyOn: EdgeLightController.shared.isShown)
 
@@ -458,6 +460,7 @@ final class FaceUnlockCoordinator {
             }.value
 
             guard let (result, livenessFrame) = outcome else {
+                facelessFrames += 1
                 wrongFaceStartedAt = nil
                 lastFaceBoundingBox = nil
                 NotchOverlayController.shared.lookAt(nil)
@@ -501,7 +504,7 @@ final class FaceUnlockCoordinator {
             )
             let matched = match.identity
             if matched == nil {
-                Self.log.notice("No match: closest \(match.closest, privacy: .public), mask \(match.wearsMask, privacy: .public), looking away \(result.face.yaw ?? 0, privacy: .public)")
+                Self.log.notice("No match: closest \(match.closest, privacy: .public), mask \(match.wearsMask, privacy: .public), turned \(result.face.yaw ?? 0, privacy: .public), width \(result.face.normalizedBoundingBox.width, privacy: .public)")
             }
             maskSightings = match.wearsMask ? maskSightings + 1 : 0
             if requireOverlayScanning, match.wearsMask, matched != nil || maskSightings >= 2 {
@@ -528,6 +531,7 @@ final class FaceUnlockCoordinator {
                 // The gate can close mid-scan (left the trusted network); never type the password after that.
                 guard placesMonitor.allowsUnlock else { return .noResolution }
                 statusMessage = "Recognized — unlocking…"
+                Self.log.notice("Matched at \(readyMatch.centroidSimilarity, privacy: .public), mask \(match.wearsMask, privacy: .public), width \(result.face.normalizedBoundingBox.width, privacy: .public)")
                 let livenessNote = livenessEnabled
                     ? (confirmingCue.map { "live via \($0.title)" } ?? "liveness clear")
                     : "liveness off"

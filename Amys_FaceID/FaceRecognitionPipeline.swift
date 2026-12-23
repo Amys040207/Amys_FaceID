@@ -56,10 +56,18 @@ final class FaceRecognitionPipeline {
     /// - Parameter previousBoundingBox: previous frame's selected box, if any — lets a continuous scanner keep selection "stuck" to the same person instead of re-picking every frame.
     nonisolated func recognize(in frame: CGImage, preferNear previousBoundingBox: CGRect? = nil) throws -> FaceRecognitionResult {
         let faces = try FaceDetector.detectFaces(in: frame)
-        guard let face = Self.selectDominantFace(in: faces, preferNear: previousBoundingBox) else {
+        if let face = Self.selectDominantFace(in: faces, preferNear: previousBoundingBox) {
+            return try recognize(face, in: frame)
+        }
+        // Vision boxes a masked face tighter than a bare one, so at the same distance it can fall short of the cutoff.
+        guard let face = Self.selectDominantFace(
+            in: faces, preferNear: previousBoundingBox, minimumWidth: Self.minimumProminentFaceWidth * Self.maskedWidthRatio
+        ) else { throw FaceRecognitionPipelineError.noFaceDetected }
+        let result = try recognize(face, in: frame)
+        guard maskedEmbedding(of: face, in: frame) != nil || isCovered(result) else {
             throw FaceRecognitionPipelineError.noFaceDetected
         }
-        return try recognize(face, in: frame)
+        return result
     }
 
     /// Aligns and embeds an already-chosen face; enrollment uses this to bypass the prominence filter so a too-small face reads as "move closer" rather than "nobody there".
@@ -102,12 +110,16 @@ final class FaceRecognitionPipeline {
     /// Below this fraction of frame width, a face is treated as a bystander, not a candidate — shared with onboarding's "move closer" prompt. `nonisolated(unsafe)` because it's read from a background-task static func that can't touch AmysFaceIDSettings' MainActor-isolated storage.
     nonisolated(unsafe) static var minimumProminentFaceWidth: Float = 0.18
 
+    /// The cutoff's share that applies to a masked face. Boxes measured 0.82 of a bare face's in the middle and 0.7 for the
+    /// smallest tenth; it also reaches down to the distance at which a scan is still accepted.
+    nonisolated private static let maskedWidthRatio: Float = 0.7
+
     /// Max normalized-coordinate drift between frames still counted as "the same person".
     nonisolated private static let continuityDistanceTolerance: CGFloat = 0.3
 
     /// Picks the person actually at the camera, not a bystander: filters out faces below `minimumProminentFaceWidth`, then prefers continuity with `previousBoundingBox` over raw largest-by-area so two similarly-sized faces can't flip-flop the selection frame to frame and starve the liveness/wrong-face streaks of agreement.
-    nonisolated static func selectDominantFace(in faces: [DetectedFace], preferNear previousBoundingBox: CGRect? = nil) -> DetectedFace? {
-        let candidates = faces.filter { $0.normalizedBoundingBox.width >= CGFloat(minimumProminentFaceWidth) }
+    nonisolated static func selectDominantFace(in faces: [DetectedFace], preferNear previousBoundingBox: CGRect? = nil, minimumWidth: Float = minimumProminentFaceWidth) -> DetectedFace? {
+        let candidates = faces.filter { $0.normalizedBoundingBox.width >= CGFloat(minimumWidth) }
         guard !candidates.isEmpty else { return nil }
 
         if let previous = previousBoundingBox {
