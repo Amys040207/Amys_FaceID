@@ -29,10 +29,8 @@ struct PillButton: View {
                 .font(FaceIDMacOSTheme.Font.button)
                 .foregroundStyle(FaceIDMacOSTheme.textPrimary)
                 .frame(width: width, height: OnboardingMetrics.pillButtonHeight)
-                .background(background)
-                .clipShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PillButtonStyle(isPrimary: style == .primary))
         .opacity(isEnabled ? 1 : 0.4)
         .disabled(!isEnabled)
 
@@ -42,15 +40,97 @@ struct PillButton: View {
             button
         }
     }
+}
 
-    private var background: Color {
-        style == .primary ? FaceIDMacOSTheme.accent : FaceIDMacOSTheme.surface
+/// Fill, hover lift and press feedback shared by every pill button.
+private struct PillButtonStyle: ButtonStyle {
+    let isPrimary: Bool
+    @State private var isHovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                if isPrimary {
+                    Capsule().fill(FaceIDMacOSTheme.accentFill)
+                } else {
+                    Capsule().fill(FaceIDMacOSTheme.surfaceRaised)
+                }
+            }
+            .overlay(Capsule().strokeBorder(.white.opacity(isPrimary ? 0.18 : 0.08), lineWidth: 1))
+            .brightness(configuration.isPressed ? -0.08 : (isHovering ? 0.06 : 0))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .contentShape(Capsule())
+            .animation(.easeOut(duration: 0.15), value: isHovering)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .onHover { isHovering = $0 }
     }
 }
 
-/// One row on the Permissions screen: status dot, title/detail, and a Grant
-/// pill that disables once granted.
+/// Icon, title and optional explanation at the top of a setup step.
+struct StepHeader: View {
+    let icon: String
+    let title: String
+    var detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 32, height: 32)
+                    .background(FaceIDMacOSTheme.accentFill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(FaceIDMacOSTheme.Font.stepTitle)
+                    .foregroundStyle(FaceIDMacOSTheme.textPrimary)
+            }
+            if let detail {
+                Text(detail)
+                    .font(FaceIDMacOSTheme.Font.passwordCaption)
+                    .foregroundStyle(FaceIDMacOSTheme.textSecondary)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.leading, 4)
+    }
+}
+
+/// Where you are in first-run setup. Sits in the panel's bottom margin, below the buttons.
+struct SetupProgressDots: View {
+    let index: Int
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(0..<count, id: \.self) { step in
+                Capsule()
+                    .fill(step <= index ? FaceIDMacOSTheme.accent : Color.white.opacity(0.18))
+                    .frame(width: step == index ? 16 : 5, height: 5)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Step \(index + 1) of \(count)")
+    }
+}
+
+private extension View {
+    /// The rounded row every setup control sits in; lights its edge while focused.
+    func setupRow(isFocused: Bool = false) -> some View {
+        background(FaceIDMacOSTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(isFocused ? FaceIDMacOSTheme.accent : FaceIDMacOSTheme.hairline, lineWidth: isFocused ? 1.5 : 1)
+            )
+            .animation(.easeOut(duration: 0.15), value: isFocused)
+    }
+}
+
+/// One row on the Permissions screen: icon, title/detail, and a Grant button that
+/// becomes a green check once granted.
 struct PermissionRow: View {
+    let icon: String
     let title: String
     let detail: String
     let granted: Bool
@@ -58,9 +138,12 @@ struct PermissionRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Circle()
-                .fill(granted ? FaceIDMacOSTheme.statusGranted : FaceIDMacOSTheme.statusDenied)
-                .frame(width: OnboardingMetrics.statusDotSize, height: OnboardingMetrics.statusDotSize)
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(FaceIDMacOSTheme.textPrimary)
+                .frame(width: 28, height: 28)
+                .background(FaceIDMacOSTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
@@ -75,27 +158,31 @@ struct PermissionRow: View {
 
             Spacer(minLength: 4)
 
-            Button(action: grant) {
-                Text(granted ? "Granted" : "Grant")
-                    .font(FaceIDMacOSTheme.Font.grantLabel)
-                    .foregroundStyle(FaceIDMacOSTheme.textPrimary)
-                    .frame(width: OnboardingMetrics.grantButtonSize.width, height: OnboardingMetrics.grantButtonSize.height)
-                    .background(FaceIDMacOSTheme.surfaceRaised)
-                    .clipShape(Capsule())
+            if granted {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(FaceIDMacOSTheme.statusGranted)
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    .accessibilityLabel("Granted")
+            } else {
+                Button(action: grant) {
+                    Text("Grant")
+                        .font(FaceIDMacOSTheme.Font.grantLabel)
+                        .foregroundStyle(FaceIDMacOSTheme.textPrimary)
+                        .frame(width: OnboardingMetrics.grantButtonSize.width, height: OnboardingMetrics.grantButtonSize.height)
+                }
+                .buttonStyle(PillButtonStyle(isPrimary: true))
             }
-            .buttonStyle(.plain)
-            .disabled(granted)
-            .opacity(granted ? 0.6 : 1)
         }
-        .padding(.horizontal, 12)
+        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: granted)
+        .padding(.horizontal, 10)
         .frame(maxWidth: .infinity)
         .frame(height: OnboardingMetrics.permissionRowHeight)
-        .background(FaceIDMacOSTheme.surface)
-        .clipShape(Capsule())
+        .setupRow()
     }
 }
 
-/// The camera picker on the "Select camera" step: a full-width capsule row (same chrome
+/// The camera picker on the "Select camera" step: a full-width rounded row (same chrome
 /// as `PermissionRow`) holding a compact native pull-down, left-aligned — the same
 /// `Menu`/`.menuStyle(.borderlessButton)` construction as `CameraSettingsPage.cameraPicker`
 /// and `GeneralSettingsPage.displayPicker`. Stretching that construction to fill the whole
@@ -137,11 +224,11 @@ struct CameraSelectionPill: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(FaceIDMacOSTheme.textSecondary)
         }
+        .padding(.leading, 8)
         .padding(.trailing, 16)
         .frame(maxWidth: .infinity)
         .frame(height: OnboardingMetrics.permissionRowHeight)
-        .background(FaceIDMacOSTheme.surface)
-        .clipShape(Capsule())
+        .setupRow()
     }
 }
 
@@ -164,8 +251,7 @@ struct PillSecureField: View {
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity)
             .frame(height: 40)
-            .background(FaceIDMacOSTheme.surface)
-            .clipShape(Capsule())
+            .setupRow(isFocused: isFocused)
     }
 }
 
@@ -189,8 +275,7 @@ struct PillTextField: View {
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity)
             .frame(height: 40)
-            .background(FaceIDMacOSTheme.surface)
-            .clipShape(Capsule())
+            .setupRow(isFocused: isFocused)
     }
 }
 

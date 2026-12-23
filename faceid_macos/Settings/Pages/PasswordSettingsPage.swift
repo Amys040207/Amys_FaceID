@@ -118,6 +118,13 @@ struct PasswordSettingsPage: View {
                 }
             }
 
+            SettingsGroup {
+                SettingsRowContent(title: "Use face for system password dialogs") {
+                    FaceIDMacOSToggle(isOn: $settings.fillsSystemPrompts)
+                }
+            }
+            SettingsCaption(text: "When macOS asks for your Mac password, a “Use Face” button appears under the dialog. Click it, then look at the camera and blink. These dialogs can grant admin access, so only use it on requests you started.")
+
             if let statusMessage {
                 SettingsCaption(text: statusMessage)
             }

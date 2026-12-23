@@ -102,6 +102,7 @@ final class FaceIDMacOSSettings {
 
     private enum Key {
         static let isFaceUnlockEnabled = "FaceIDMacOSSettings.isFaceUnlockEnabled"
+        static let fillsSystemPrompts = "FaceIDMacOSSettings.fillsSystemPrompts"
         static let matchThreshold = "FaceIDMacOSSettings.matchThreshold"
         static let livenessChecksEnabled = "FaceIDMacOSSettings.livenessChecksEnabled"
         static let livenessMode = "FaceIDMacOSSettings.livenessMode"
@@ -142,6 +143,10 @@ final class FaceIDMacOSSettings {
 
     var isFaceUnlockEnabled: Bool {
         didSet { defaults.set(isFaceUnlockEnabled, forKey: Key.isFaceUnlockEnabled) }
+    }
+    /// Offers face recognition on macOS's own password dialogs — see `SystemPromptCoordinator`.
+    var fillsSystemPrompts: Bool {
+        didSet { defaults.set(fillsSystemPrompts, forKey: Key.fillsSystemPrompts) }
     }
     var matchThreshold: Float {
         didSet { defaults.set(matchThreshold, forKey: Key.matchThreshold) }
@@ -337,6 +342,8 @@ final class FaceIDMacOSSettings {
         // Enabled by default — onboarding already enrolled a face and set a
         // password specifically to use Face Unlock.
         isFaceUnlockEnabled = defaults.object(forKey: Key.isFaceUnlockEnabled) as? Bool ?? true
+        // Off by default: these dialogs grant admin rights, so using a face for them is opt-in.
+        fillsSystemPrompts = defaults.object(forKey: Key.fillsSystemPrompts) as? Bool ?? false
         // Matches `MatchConfidenceLevel.standard` — see RecognitionSettingsPage.swift.
         matchThreshold = defaults.object(forKey: Key.matchThreshold) as? Float ?? 0.63
         livenessChecksEnabled = defaults.object(forKey: Key.livenessChecksEnabled) as? Bool ?? true

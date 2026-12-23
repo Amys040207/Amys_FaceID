@@ -13,6 +13,8 @@ import Observation
 final class AppEnvironment {
     let pocController = POCController()
     let faceUnlockCoordinator: FaceUnlockCoordinator
+    /// Held for the same reason as the auto-locker: it owns the loop watching for password dialogs.
+    let systemPromptCoordinator: SystemPromptCoordinator
     /// Held, not just constructed — owns a repeating timer that would silently stop enforcing auto-lock if deallocated.
     let sessionAutoLocker: SessionAutoLocker
     /// Constructed here (not started) so the About page and `AppDelegate` share one instance; `AppDelegate` calls `updater.start()`.
@@ -27,6 +29,7 @@ final class AppEnvironment {
 
     init() {
         faceUnlockCoordinator = FaceUnlockCoordinator(pocController: pocController, placesMonitor: placesMonitor)
+        systemPromptCoordinator = SystemPromptCoordinator(faceUnlock: faceUnlockCoordinator)
         sessionAutoLocker = SessionAutoLocker(pocController: pocController)
     }
 }

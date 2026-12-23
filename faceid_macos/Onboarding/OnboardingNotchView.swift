@@ -43,6 +43,14 @@ struct OnboardingNotchView: View {
         .id(controller.step)
         .frame(width: controller.panelSize.width, height: controller.panelSize.height)
         .transition(stepTransition)
+        .overlay(alignment: .bottom) {
+            // Outside the step transition: the dots stay put and slide along while screens scroll past.
+            if let progress = controller.setupProgress {
+                SetupProgressDots(index: progress.index, count: progress.count)
+                    .padding(.bottom, 17)
+                    .transition(.opacity)
+            }
+        }
     }
 
     private var stepTransition: AnyTransition {

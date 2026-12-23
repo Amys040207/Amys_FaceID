@@ -84,6 +84,16 @@ final class FaceRecognitionPipeline {
         return FaceRecognitionResult(embedding: embedding, alignedImage: inputImage, alignmentTier: tier, quality: face.quality, face: face)
     }
 
+    /// Runs the embedder once on a blank image so its one-time setup cost isn't paid mid-scan.
+    nonisolated func warmUp() {
+        let size = FaceAligner.outputSize
+        guard let context = CGContext(
+            data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ), let blank = context.makeImage() else { return }
+        _ = try? embedder.embedding(for: blank)
+    }
+
     /// Largest face by area with no prominence cutoff — unlike `selectDominantFace`, so enrollment can tell "too far" apart from "no face".
     nonisolated static func largestFace(in faces: [DetectedFace]) -> DetectedFace? {
         faces.max { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }

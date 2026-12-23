@@ -59,26 +59,24 @@ struct PermissionsStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Permissions")
-                .font(FaceIDMacOSTheme.Font.title)
-                .foregroundStyle(FaceIDMacOSTheme.textPrimary)
-                .padding(.leading, 4)
-
-            // Spacer(minLength: 0)
+            StepHeader(
+                icon: "lock.shield.fill",
+                title: "Permissions"
+            )
 
             PermissionRow(
+                icon: "accessibility",
                 title: "Accessibility",
-                detail: "Allow faceid_macos to unlock your Mac",
+                detail: "Types your password to unlock",
                 granted: controller.accessibilityGranted
             ) { controller.grantAccessibility() }
 
             PermissionRow(
+                icon: "camera.fill",
                 title: "Camera",
-                detail: "Allow faceid_macos to recognize your face",
+                detail: "Recognizes your face",
                 granted: controller.cameraPermission == .granted
             ) { controller.grantCamera() }
-
-            // Spacer(minLength: 0)
 
             HStack(spacing: 10) {
                 PillButton(title: "Back", style: .secondary) {
@@ -105,7 +103,6 @@ struct SecurityNoticeStepView: View {
             Image(systemName: "exclamationmark.circle.fill")
                 .font(.system(size: 40, weight: .semibold))
                 .foregroundStyle(FaceIDMacOSTheme.textPrimary)
-                .padding(.top, 25)
                 .padding(.leading, 4)
 
             Text("faceid_macos is not as secure as Apple's FaceID or TouchID.")
@@ -152,12 +149,12 @@ struct PreSetupStepView: View {
         VStack(spacing: 2) {
             HStack(alignment: .top, spacing: 2) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Set up Face\nRecognition")
+                    Text("Set up\nyour face")
                         .font(FaceIDMacOSTheme.Font.title)
                         .foregroundStyle(FaceIDMacOSTheme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text("Follow the directions\nshown on the screen")
+                    Text("Look at the camera, then\nroll your head in a circle")
                         .font(FaceIDMacOSTheme.Font.button)
                         .foregroundStyle(FaceIDMacOSTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -198,17 +195,11 @@ struct SelectCameraStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Select camera")
-                .font(FaceIDMacOSTheme.Font.title)
-                .foregroundStyle(FaceIDMacOSTheme.textPrimary)
-                .padding(.leading, 4)
-                .padding(.top, 14)
-
-            Text("Used for Face enrollment and for unlocking your Mac")
-                .font(FaceIDMacOSTheme.Font.passwordCaption)
-                .foregroundStyle(FaceIDMacOSTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 4)
+            StepHeader(
+                icon: "camera.fill",
+                title: "Select camera",
+                detail: "Used to set up your face and to unlock your Mac."
+            )
 
             Spacer(minLength: 2)
 
@@ -247,7 +238,7 @@ struct EnrollStepView: View {
     @Environment(\.notchPanelStyle) private var style
     @State private var hasAppeared = false
 
-    /// Text and grey ring are on screen (and sharp).
+    /// Text and face frame are on screen (and sharp).
     private var introShown: Bool { hasAppeared && controller.guideVisible }
 
     /// The idle animation fills the ring until the camera is ready to take its place.
@@ -276,6 +267,16 @@ struct EnrollStepView: View {
         .background(FaceIDMacOSTheme.panel)
     }
 
+    /// Center is captured: the face frame gives way to the tick ring.
+    private var isCircular: Bool { controller.ticksRevealed }
+
+    private var cameraShape: RoundedRectangle {
+        RoundedRectangle(
+            cornerRadius: isCircular ? OnboardingMetrics.cameraCircleDiameter / 2 : OnboardingMetrics.cameraSquareCornerRadius,
+            style: .circular
+        )
+    }
+
     private var showsCloseButton: Bool {
         !controller.enrollmentComplete && !controller.showCheckmark
     }
@@ -291,8 +292,7 @@ struct EnrollStepView: View {
             EnrollmentRingView(controller: controller)
 
             // Fills the ring while the camera starts up in the background, then blurs away
-            // as the camera blurs in to take its place. Layered under the grey ring, so the
-            // ring always reads on top of the video's edges.
+            // as the camera blurs in to take its place. Layered under the face frame.
             ZStack {
                 if showsIdleAnimation {
                     LoopingVideoView(resourceName: "idleanimation2")
@@ -300,8 +300,7 @@ struct EnrollStepView: View {
                             width: OnboardingMetrics.enrollIdleAnimationSize,
                             height: OnboardingMetrics.enrollIdleAnimationSize
                         )
-                        // Round, so nothing pokes out past the ring that sits over its edge.
-                        .clipShape(Circle())
+                        .clipShape(cameraShape)
                         .transition(.modifier(
                             active: BlurFade(radius: OnboardingMetrics.enrollIdleAnimationBlurOut, opacity: 0),
                             identity: BlurFade(radius: 0, opacity: 1)
@@ -317,28 +316,26 @@ struct EnrollStepView: View {
                 value: showsIdleAnimation
             )
 
-            // Marks where the camera sits from the very first frame (around the idle
-            // animation), then blurs away as the ticks take over once center is captured.
-            Circle()
-                .stroke(FaceIDMacOSTheme.surfaceRaised, lineWidth: OnboardingMetrics.enrollPlaceholderRingWidth)
-                .frame(
-                    width: OnboardingMetrics.enrollPlaceholderRingDiameter,
-                    height: OnboardingMetrics.enrollPlaceholderRingDiameter
-                )
-                .blur(radius: introShown && !controller.ticksRevealed ? 0 : OnboardingMetrics.enrollPlaceholderRingBlurOut)
-                .opacity(introShown && !controller.ticksRevealed ? 1 : 0)
-                .animation(
-                    .easeOut(duration: OnboardingMetrics.enrollPlaceholderRingFadeOut),
-                    value: controller.ticksRevealed
-                )
-                .animation(.easeOut(duration: OnboardingMetrics.enrollIntroBlurIn), value: introShown)
+            // Holds the face from the very first frame, then rounds off into the circle and
+            // fades as the ticks take over once center is captured.
+            FaceFrameShape(
+                cornerRadius: isCircular ? OnboardingMetrics.faceFrameSize / 2 : OnboardingMetrics.faceFrameCornerRadius,
+                armLength: isCircular ? 0 : OnboardingMetrics.faceFrameArmLength
+            )
+            .stroke(.white, style: StrokeStyle(lineWidth: OnboardingMetrics.faceFrameLineWidth, lineCap: .round))
+            .frame(width: OnboardingMetrics.faceFrameSize, height: OnboardingMetrics.faceFrameSize)
+            .blur(radius: introShown ? 0 : OnboardingMetrics.enrollIntroBlurRadius)
+            .opacity(introShown && !isCircular ? 1 : 0)
+            .animation(OnboardingMetrics.faceFrameMorph, value: isCircular)
+            .animation(.easeOut(duration: OnboardingMetrics.enrollIntroBlurIn), value: introShown)
 
             CameraPreviewView(session: controller.camera.session, faces: [])
                 .frame(
                     width: OnboardingMetrics.cameraCircleDiameter,
                     height: OnboardingMetrics.cameraCircleDiameter
                 )
-                .clipShape(Circle())
+                .clipShape(cameraShape)
+                .animation(OnboardingMetrics.faceFrameMorph, value: isCircular)
                 // Fades in out of a blur as the idle animation blurs away.
                 .blur(radius: controller.cameraRevealed ? 0 : OnboardingMetrics.enrollRevealBlurRadius)
                 .scaleEffect(controller.cameraRevealed ? 1 : OnboardingMetrics.enrollRevealStartScale)
@@ -364,7 +361,7 @@ struct EnrollStepView: View {
                 .animation(.easeInOut(duration: 0.2), value: controller.isTooFar)
 
             if controller.showCheckmark {
-                AnimatedCheckmark(color: FaceIDMacOSTheme.accent, lineWidth: OnboardingMetrics.completionCheckmarkLineWidth)
+                AnimatedCheckmark(color: FaceIDMacOSTheme.capture, lineWidth: OnboardingMetrics.completionCheckmarkLineWidth)
                     .frame(
                         width: OnboardingMetrics.completionCheckmarkSize.width,
                         height: OnboardingMetrics.completionCheckmarkSize.height
@@ -399,6 +396,39 @@ struct EnrollStepView: View {
                 ),
                 value: introShown
             )
+    }
+}
+
+/// Four corner brackets of a rounded square. Animates to a full circle as the corner radius
+/// reaches half the width and the arms shrink away.
+private struct FaceFrameShape: Shape {
+    var cornerRadius: CGFloat
+    var armLength: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(cornerRadius, armLength) }
+        set { (cornerRadius, armLength) = (newValue.first, newValue.second) }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let radius = min(cornerRadius, rect.width / 2)
+        var corner = Path()
+        corner.move(to: CGPoint(x: 0, y: radius + armLength))
+        corner.addLine(to: CGPoint(x: 0, y: radius))
+        corner.addArc(
+            center: CGPoint(x: radius, y: radius), radius: radius,
+            startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false
+        )
+        corner.addLine(to: CGPoint(x: radius + armLength, y: 0))
+
+        var path = Path()
+        for turn in 0..<4 {
+            let spin = CGAffineTransform(translationX: rect.midX, y: rect.midY)
+                .rotated(by: CGFloat(turn) * .pi / 2)
+                .translatedBy(x: -rect.width / 2, y: -rect.height / 2)
+            path.addPath(corner, transform: spin)
+        }
+        return path
     }
 }
 
@@ -457,16 +487,11 @@ struct NameStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Name this face")
-                .font(FaceIDMacOSTheme.Font.title)
-                .foregroundStyle(FaceIDMacOSTheme.textPrimary)
-                .padding(.leading, 4)
-
-            Text("Used to tell enrolled faces apart when more than one person is set up on this Mac.")
-                .font(FaceIDMacOSTheme.Font.passwordCaption)
-                .foregroundStyle(FaceIDMacOSTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 4)
+            StepHeader(
+                icon: "person.crop.circle.fill",
+                title: "Name this face",
+                detail: "Used to tell enrolled faces apart when more than one person is set up on this Mac."
+            )
 
             Spacer(minLength: 2)
 
@@ -505,16 +530,11 @@ struct PasswordStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Enter your password")
-                .font(FaceIDMacOSTheme.Font.title)
-                .foregroundStyle(FaceIDMacOSTheme.textPrimary)
-                .padding(.leading, 4)
-
-            Text("Your password is required to unlock your Mac. It is encrypted and securely stored on your device. faceid_macos works entirely offline, so your password never leaves your Mac.")
-                .font(FaceIDMacOSTheme.Font.passwordCaption)
-                .foregroundStyle(FaceIDMacOSTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 4)
+            StepHeader(
+                icon: "key.fill",
+                title: "Enter your password",
+                detail: "Needed to unlock your Mac. It is encrypted and stored only on this device, and never leaves your Mac."
+            )
 
             Spacer(minLength: 2)
 
@@ -528,8 +548,6 @@ struct PasswordStepView: View {
                     .font(FaceIDMacOSTheme.Font.rowDetail)
                     .foregroundStyle(FaceIDMacOSTheme.statusDenied)
             }
-
-            // Spacer(minLength: 0)
 
             HStack(spacing: 10) {
                 PillButton(title: "Back", style: .secondary) {
@@ -560,16 +578,11 @@ struct LivenessStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Liveness detection")
-                .font(FaceIDMacOSTheme.Font.title)
-                .foregroundStyle(FaceIDMacOSTheme.textPrimary)
-                .padding(.leading, 4)
-
-            Text("Checks that you're a live person, not a photo. May increase unlock time. Light includes basic protection. Heavy requires you to blink or slightly move your head.")
-                .font(FaceIDMacOSTheme.Font.passwordCaption)
-                .foregroundStyle(FaceIDMacOSTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 4)
+            StepHeader(
+                icon: "eye.fill",
+                title: "Liveness detection",
+                detail: "Checks that you're a live person, not a photo. Light is quicker. Heavy also needs a blink or a small head movement."
+            )
 
             Spacer(minLength: 2)
 
@@ -675,10 +688,10 @@ struct AnimationStyleStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Animation style")
-                .font(FaceIDMacOSTheme.Font.title)
-                .foregroundStyle(FaceIDMacOSTheme.textPrimary)
-                .padding(.leading, 4)
+            StepHeader(
+                icon: "sparkles",
+                title: "Animation style"
+            )
 
             Spacer(minLength: 2)
 
@@ -742,16 +755,11 @@ struct TriggersStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Triggers")
-                .font(FaceIDMacOSTheme.Font.title)
-                .foregroundStyle(FaceIDMacOSTheme.textPrimary)
-                .padding(.leading, 4)
-
-            Text("Select multiple options to trigger faceid_macos.")
-                .font(FaceIDMacOSTheme.Font.passwordCaption)
-                .foregroundStyle(FaceIDMacOSTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 4)
+            StepHeader(
+                icon: "bolt.fill",
+                title: "Triggers",
+                detail: "Choose when to look for your face. Pick as many as you like."
+            )
 
             Spacer(minLength: 2)
 

@@ -52,7 +52,7 @@ There is no prebuilt download yet — see [Building from source](#building-from-
 
 ## How it works
 
-1. Launch the app and follow the onboarding to enroll your face. faceid_macos guides you through capturing your face, turning your head in nine directions. Each frame becomes a 512-number *embedding* — a mathematical fingerprint — and the image is thrown away.
+1. Launch the app and follow the onboarding to enroll your face. faceid_macos guides you through capturing your face, with one slow roll of your head — no need to stop and hold each direction. Each frame becomes a 512-number *embedding* — a mathematical fingerprint — and the image is thrown away.
 2. Enter your Mac password once, encrypted behind Touch ID.
 3. When your Mac locks or wakes from sleep, the animation appears in the notch and starts searching for a face.
 4. If it's you — and the liveness checks agree you're a real person — faceid_macos types the password and you're in.
@@ -65,6 +65,7 @@ There is no prebuilt download yet — see [Building from source](#building-from-
 | **Trusted places** | Only use faceid_macos at locations or on Wi-Fi networks you trust. Everywhere else it stays paused. |
 | **Multiple identities** | Enroll several people, or several versions of yourself — with glasses, a beard, different lighting. Toggle any of them off without deleting. |
 | **Liveness checks** | Watches for the motion and reflections that separate a real face from a photo. *Light* or *Heavy* strictness, or off. |
+| **System password dialogs** | Optional. Adds a “Use Face” button under macOS's own password dialogs. Nothing is scanned until you click it, and liveness checks are always on. Does not cover websites, other apps' logins or `sudo` in Terminal. |
 | **Notch UI** | A closed pill that expands into a scan animation with success and failure states. Hover to retry — or turn animations off entirely and faceid_macos stays invisible. |
 | **Camera & display** | Choose which camera to use, including external webcams, or different cameras for the built-in display vs. an external monitor. |
 | **Auto-locking sessions** | The Touch ID session re-locks itself after an idle period you choose, so an unattended Mac doesn't stay authorized forever. |

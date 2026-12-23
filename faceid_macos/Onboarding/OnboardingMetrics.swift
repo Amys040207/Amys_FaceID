@@ -29,26 +29,26 @@ enum OnboardingMetrics {
 
     static let notchIntroHeight: CGFloat = 175
     static let pillIntroHeight: CGFloat = 175
-    static let notchPermissionsHeight: CGFloat = 245
-    static let pillPermissionsHeight: CGFloat = 245
-    static let notchSecurityNoticeHeight: CGFloat = 260
-    static let pillSecurityNoticeHeight: CGFloat = 260
-    static let notchPreSetupHeight: CGFloat = 220
-    static let pillPreSetupHeight: CGFloat = 220
-    static let notchSelectCameraHeight: CGFloat = 228
-    static let pillSelectCameraHeight: CGFloat = 228
+    static let notchPermissionsHeight: CGFloat = 264
+    static let pillPermissionsHeight: CGFloat = 264
+    static let notchSecurityNoticeHeight: CGFloat = 308
+    static let pillSecurityNoticeHeight: CGFloat = 308
+    static let notchPreSetupHeight: CGFloat = 242
+    static let pillPreSetupHeight: CGFloat = 242
+    static let notchSelectCameraHeight: CGFloat = 250
+    static let pillSelectCameraHeight: CGFloat = 250
     static let notchEnrollHeight: CGFloat = 364
     static let pillEnrollHeight: CGFloat = 370
-    static let notchNameHeight: CGFloat = 230
-    static let pillNameHeight: CGFloat = 230
-    static let notchPasswordHeight: CGFloat = 260
-    static let pillPasswordHeight: CGFloat = 260
-    static let notchLivenessHeight: CGFloat = 290
-    static let pillLivenessHeight: CGFloat = 290
-    static let notchAnimationStyleHeight: CGFloat = 270
-    static let pillAnimationStyleHeight: CGFloat = 270
-    static let notchTriggersHeight: CGFloat = 260
-    static let pillTriggersHeight: CGFloat = 260
+    static let notchNameHeight: CGFloat = 268
+    static let pillNameHeight: CGFloat = 268
+    static let notchPasswordHeight: CGFloat = 284
+    static let pillPasswordHeight: CGFloat = 284
+    static let notchLivenessHeight: CGFloat = 310
+    static let pillLivenessHeight: CGFloat = 310
+    static let notchAnimationStyleHeight: CGFloat = 286
+    static let pillAnimationStyleHeight: CGFloat = 286
+    static let notchTriggersHeight: CGFloat = 286
+    static let pillTriggersHeight: CGFloat = 286
     static let notchCompleteHeight: CGFloat = 95
     static let pillCompleteHeight: CGFloat = 95
 
@@ -163,7 +163,6 @@ enum OnboardingMetrics {
 
     static let permissionRowHeight: CGFloat = 44
     static let grantButtonSize = CGSize(width: 60, height: 26)
-    static let statusDotSize: CGFloat = 16
 
     // MARK: - Camera / tick ring
     //
@@ -178,18 +177,18 @@ enum OnboardingMetrics {
     static let ticksPerSector = 10
     /// Width of the live turn indicator, in ticks: it starts at the small span for a slight
     /// turn and widens toward the large one as the turn grows (~80deg-160deg of the ring).
-    static let turnIndicatorTickSpanMin = 18
-    static let turnIndicatorTickSpanMax = 36
+    static let turnIndicatorTickSpanMin = 14
+    static let turnIndicatorTickSpanMax = 26
     /// Longest an indicator tick gets, at `HeadTurn.maxProgress`. Allowed past
     /// `tickLengthLit` (it's the live pointer, not a captured sector) and slightly past the
     /// cluster frame, which only reserves room for lit ticks — capped so the overflow stays
     /// within the enroll panel's minimum spacing above the instruction text.
-    static let turnIndicatorMaxLength: CGFloat = 28
+    static let turnIndicatorMaxLength: CGFloat = 24
     /// Extra tick width at the indicator's peak, so it reads as bolder, not just longer.
     static let turnIndicatorWidthBoost: CGFloat = 1.2
-    static let tickLengthUnlit: CGFloat = 12
-    static let tickLengthLit: CGFloat = 20
-    static let tickWidth: CGFloat = 2.4
+    static let tickLengthUnlit: CGFloat = 11
+    static let tickLengthLit: CGFloat = 18
+    static let tickWidth: CGFloat = 2
     /// Per-tick stagger so a captured sector fills as a sweep rather than
     /// snapping all ten ticks at once.
     static let tickStagger: Double = 0.008
@@ -208,7 +207,7 @@ enum OnboardingMetrics {
     static let checkmarkDrawDuration: Double = 0.28
     /// How long the checkmark holds after the nine poses before the panel
     /// moves on to the naming step.
-    static let cameraCompleteToNameDelay: Double = 3.0
+    static let cameraCompleteToNameDelay: Double = 2.4
     static let completeScreenDismissDelay: Double = 3.0
 
     // MARK: - In-panel enrollment chrome
@@ -228,7 +227,7 @@ enum OnboardingMetrics {
 
     // MARK: - Enrollment opening reveal
     //
-    // Idle animation inside the grey ring → blurs out as the camera blurs in → ticks draw
+    // Idle animation inside the face frame → blurs out as the camera blurs in → ticks draw
     // in clockwise once center is captured.
 
     /// Camera starts fading a beat after the idle animation starts leaving, so the two
@@ -238,19 +237,19 @@ enum OnboardingMetrics {
     static let enrollRevealBlurRadius: CGFloat = 24
     static let enrollRevealStartScale: CGFloat = 0.94
     /// Per-tick delay as the ring draws in clockwise from the top — 80 ticks x 12ms ≈ 1s.
-    static let tickRevealStagger: Double = 0.012
+    static let tickRevealStagger: Double = 0.006
     static let tickRevealDuration: Double = 0.22
-    /// Dark grey ring hugging the camera circle, shown from the start until center is
-    /// captured. Its inner edge is fixed at `enrollPlaceholderRingGap` outside the preview,
-    /// so extra width grows it outward only.
-    static let enrollPlaceholderRingWidth: CGFloat = 11
-    static let enrollPlaceholderRingGap: CGFloat = 9
-    static var enrollPlaceholderRingDiameter: CGFloat {
-        cameraCircleDiameter + 2 * enrollPlaceholderRingGap + enrollPlaceholderRingWidth
-    }
-    static let enrollPlaceholderRingFadeOut: Double = 0.45
-    static let enrollPlaceholderRingBlurOut: CGFloat = 8
-    /// The opening text, grey ring and idle animation arrive out of a blur.
+    /// Corner brackets around the face until center is captured; the camera sits inside them
+    /// as a rounded square, then both round off into the circle the ticks draw around.
+    static let faceFrameSize: CGFloat = 211
+    static let faceFrameCornerRadius: CGFloat = 58
+    static let faceFrameArmLength: CGFloat = 20
+    static let faceFrameLineWidth: CGFloat = 4
+    static let cameraSquareCornerRadius: CGFloat = 46
+    static let faceFrameMorph: Animation = .spring(response: 0.55, dampingFraction: 0.82)
+    /// How far the tick ring leans toward where the head points, in degrees.
+    static let ringTiltDegrees: Double = 14
+    /// The opening text, face frame and idle animation arrive out of a blur.
     static let enrollIntroBlurIn: Double = 0.6
     static let enrollIntroBlurRadius: CGFloat = 10
     /// The idle animation (`idleanimation2`) played inside the ring while the camera
@@ -267,14 +266,14 @@ enum OnboardingMetrics {
     // overlap into a solid band, which hands off to a clean ring drawn on the same band.
 
     /// Beat between the last pose landing and the finish animation starting.
-    static let completionBuffer: Double = 0.5
+    static let completionBuffer: Double = 0.3
     static let completionMerge: Animation = .easeInOut(duration: completionMergeDuration)
     static let completionMergeDuration: Double = 0.45
     /// Length the ticks settle to as they thicken and merge into one band.
-    static let completionMergedTickLength: CGFloat = 18
+    static let completionMergedTickLength: CGFloat = 8
     /// The solid ring that takes over is slightly thinner than that band, centred on it,
     /// so the hand-off reads as the band tightening into a clean ring.
-    static let completionRingThickness: CGFloat = 15
+    static let completionRingThickness: CGFloat = 6
     /// Moves the solid ring this far outward from the middle of the merged band.
     static let completionRingRadiusOffset: CGFloat = 2
     /// Tick width once merged — just over the spacing between ticks at the ring's inner
@@ -290,7 +289,7 @@ enum OnboardingMetrics {
     static let completionMergeBlurRadius: CGFloat = 3
     static let completionRingSharpen: Double = 0.3
     static let completionCheckmarkSize = CGSize(width: 88, height: 74)
-    static let completionCheckmarkLineWidth: CGFloat = 10
+    static let completionCheckmarkLineWidth: CGFloat = 8
     static let enrollInstructionFadeOut: Double = 0.35
 
     // MARK: - Intro sweep (see IntroNotchSweep)

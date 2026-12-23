@@ -2,7 +2,8 @@
 //  KeystrokeInjector.swift
 //  faceid_macos
 //
-//  Synthesizes keystrokes via CGEvent, posted directly to loginwindow so they can only ever reach the lock screen's password field.
+//  Synthesizes keystrokes via CGEvent, posted directly to one process — loginwindow, or a verified system password
+//  dialog — so they can only ever reach a password field.
 //
 
 import AppKit
@@ -63,6 +64,14 @@ enum KeystrokeInjector {
             // Fail closed: falling back to the HID tap would reopen the leak this exists to prevent.
             throw KeystrokeError.loginWindowNotFound
         }
+        try typeAndReturn(passwordBytes, into: loginWindowPID, canContinue: canContinue)
+    }
+
+    /// Same, for a process the caller has already vetted (see `SystemPasswordPrompt`).
+    nonisolated static func typeAndReturn(_ passwordBytes: Data, into pid: pid_t, canContinue: () -> Bool) throws {
+        guard isAccessibilityTrusted() else {
+            throw KeystrokeError.accessibilityNotGranted
+        }
         guard let text = String(data: passwordBytes, encoding: .utf8) else {
             throw KeystrokeError.eventCreationFailed
         }
@@ -70,7 +79,7 @@ enum KeystrokeInjector {
         try withoutActuallyEscaping(canContinue) { canContinue in
             let target = Target(
                 source: CGEventSource(stateID: .hidSystemState),
-                pid: loginWindowPID,
+                pid: pid,
                 canContinue: canContinue
             )
             try clearFocusedField(target)

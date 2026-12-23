@@ -65,7 +65,7 @@ struct EnrollmentRingView: View {
                             value: isLit(index)
                         )
                         // Undelayed — tracks a live head, so it has to keep up.
-                        .animation(.easeOut(duration: 0.15), value: intensity)
+                        .animation(.smooth(duration: 0.25), value: intensity)
                         .animation(.easeOut(duration: 0.15), value: redness)
                 }
             }
@@ -77,7 +77,7 @@ struct EnrollmentRingView: View {
             // `completionRingRadiusOffset`), slightly thinner, trading their slightly
             // scalloped capsule edges for clean ones.
             Circle()
-                .stroke(FaceIDMacOSTheme.accent, lineWidth: OnboardingMetrics.completionRingThickness)
+                .stroke(FaceIDMacOSTheme.capture, lineWidth: OnboardingMetrics.completionRingThickness)
                 .frame(
                     width: diameter + bandWidth + 2 * OnboardingMetrics.completionRingRadiusOffset,
                     height: diameter + bandWidth + 2 * OnboardingMetrics.completionRingRadiusOffset
@@ -97,6 +97,18 @@ struct EnrollmentRingView: View {
                 )
         }
         .frame(width: diameter, height: diameter)
+        // Leans with the head, so the ring feels attached to the face rather than printed on the panel.
+        .rotation3DEffect(.degrees(tilt.amount), axis: (x: tilt.x, y: tilt.y, z: 0), perspective: 0.6)
+        .animation(.smooth(duration: 0.35), value: turn)
+        .animation(.easeInOut(duration: 0.3), value: controller.hintedPose)
+    }
+
+    /// Tilt axis is perpendicular to the direction the head points.
+    private var tilt: (amount: Double, x: CGFloat, y: CGFloat) {
+        guard let turn = controller.headTurn, !isMerging else { return (0, 1, 0) }
+        let radians = turn.angle * .pi / 180
+        let amount = OnboardingMetrics.ringTiltDegrees * min(turn.progress / OnboardingController.HeadTurn.maxProgress, 1)
+        return (amount, cos(radians), sin(radians))
     }
 
     private func angle(for index: Int) -> Double {
@@ -133,9 +145,16 @@ struct EnrollmentRingView: View {
     }
 
     private func color(for index: Int, intensity: Double) -> Color {
-        if isLit(index) || isMerging { return FaceIDMacOSTheme.accent }
-        // Fully accent by the time the turn is far enough to count.
-        return FaceIDMacOSTheme.whiteToAccent(intensity)
+        if isLit(index) || isMerging { return FaceIDMacOSTheme.capture }
+        // Fully green by the time the turn is far enough to count.
+        let resting = isHinted(index) ? Color.white : FaceIDMacOSTheme.tickIdle
+        return resting.mix(with: FaceIDMacOSTheme.capture, by: min(intensity, 1))
+    }
+
+    /// The sector the instruction is asking for right now stands out in white.
+    private func isHinted(_ index: Int) -> Bool {
+        guard let hinted = controller.hintedPose else { return false }
+        return sectorPose(for: index) == hinted
     }
 
     /// Body colour from the inner end, shading into a red tip at the outer end when the
